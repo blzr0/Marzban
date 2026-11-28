@@ -787,44 +787,6 @@ export const UserDialog: FC<UserDialogProps> = () => {
                         </FormErrorMessage>
                       </FormControl>
 
-                      {isEditing && editingUser?.sub_last_user_agent && (
-                        <FormControl mb={"10px"}>
-                          <FormLabel>{t("userDialog.lastClient")}</FormLabel>
-                          <Text
-                            fontSize="sm"
-                            color="gray.600"
-                            _dark={{ color: "gray.400" }}
-                            p={2}
-                            borderWidth="1px"
-                            borderRadius="6px"
-                            borderColor="inherit"
-                            wordBreak="break-all"
-                          >
-                            {editingUser.sub_last_user_agent}
-                          </Text>
-                        </FormControl>
-                      )}
-
-                      {isEditing && editingUser?.sub_updated_at && (
-                        <FormControl mb={"10px"}>
-                          <FormLabel>{t("userDialog.subUpdatedAt")}</FormLabel>
-                          <Text
-                            fontSize="sm"
-                            color="gray.600"
-                            _dark={{ color: "gray.400" }}
-                            p={2}
-                            borderWidth="1px"
-                            borderRadius="6px"
-                            borderColor="inherit"
-                            wordBreak="break-all"
-                          >
-                            {dayjs
-                              .utc(editingUser.sub_updated_at)
-                              .local()
-                              .format("DD.MM.YYYY HH:mm")}
-                          </Text>
-                        </FormControl>
-                      )}
 
                     </Flex>
                     {error && (
@@ -889,6 +851,23 @@ export const UserDialog: FC<UserDialogProps> = () => {
                 </GridItem>
                 {isEditing && editingUser && (
                   <GridItem pt={4} colSpan={{ base: 1, md: 2 }} borderTopWidth="1px">
+                    {editingUser.sub_updated_at && (
+                      <Text
+                        fontSize="xs"
+                        color="gray.500"
+                        _dark={{ color: "gray.400" }}
+                        mb={3}
+                        wordBreak="break-all"
+                      >
+                        {t("userDialog.subUpdatedAt")}:{" "}
+                        {dayjs
+                          .utc(editingUser.sub_updated_at)
+                          .local()
+                          .format("DD.MM.YYYY HH:mm")}
+                        {editingUser.sub_last_user_agent &&
+                          ` · ${editingUser.sub_last_user_agent}`}
+                      </Text>
+                    )}
                     <UserHWIDs
                       username={editingUser.username}
                       hwidLimit={editingUser.hwid_limit || 0}

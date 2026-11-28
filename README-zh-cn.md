@@ -339,6 +339,15 @@ server {
 | REVOKED_SUB_SUPPORT_URL                  | 展示给吊销链接的支持链接（未设置时回退为 `SUB_SUPPORT_URL`）                                                                |
 | REVOKED_SUB_UPDATE_INTERVAL              | 向吊销链接展示的订阅更新间隔，单位为小时（默认：`12`）                                                                       |
 | REVOKED_SUB_ANNOUNCE                     | 随占位订阅一起发送给吊销链接的公告头                                                                                        |
+| TRUSTED_PROXIES                          | 反向代理的 IP/网段，逗号分隔；仅信任它们的 `X-Real-IP` / `X-Forwarded-For` / `X-Forwarded-Host` 作为客户端 IP 和域名（默认：`127.0.0.1,::1`） |
+| HWID_STRICT_MODE                         | 对设有设备限制的用户，同时拒绝不发送 `x-hwid` 头的客户端（默认：`False`） |
+| HWID_LIMIT_SUB_LINK                      | 设备超限时占位订阅使用的链接（未设置时依次使用 `REVOKED_SUB_LINK`、`EXPIRED_SUB_LINK`、`DELETED_SUB_LINK`，最后为无效占位链接） |
+| HWID_LIMIT_SUB_TITLES                    | 设备超限时代替配置显示的消息，以 `\|` 分隔 |
+| HWID_MISSING_SUB_TITLES                  | 严格模式下向无 `x-hwid` 的客户端显示的消息，以 `\|` 分隔 |
+| HWID_LIMIT_SUB_SUPPORT_URL               | 设备超限占位订阅的支持链接（未设置时使用 `SUB_SUPPORT_URL`） |
+| HWID_LIMIT_SUB_UPDATE_INTERVAL           | 设备超限占位订阅告知的更新间隔，单位小时（默认：`1`） |
+| HWID_LIMIT_SUB_ANNOUNCE                  | 随设备超限占位订阅发送的公告头 |
+| SUB_LOG_RETENTION_DAYS                   | 订阅日志保留天数，`0` 表示永久保留（默认：`30`） |
 | EXTRA_SUB_ENABLED                        | 为活跃用户在 v2ray 格式订阅末尾追加额外链接（默认：`False`）                                                                 |
 | EXTRA_SUB_LINKS                          | 以 `\|` 分隔的链接，追加到活跃用户订阅末尾                                                                     |
 | EXTRA_SUB_REQUIRED_INBOUND               | 以逗号分隔的入站标记，用户需拥有其中至少一个才能获得 `EXTRA_SUB_LINKS`；留空表示所有活跃用户都可获得                                |

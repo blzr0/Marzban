@@ -62,6 +62,7 @@
 - [Configuration](#configuration)
   - [Hysteria2 support](#hysteria2-support)
   - [Auto server (leastPing)](#auto-server-leastping)
+  - [HWID device limit and subscription logs](#hwid-device-limit-and-subscription-logs)
   - [Geo files (routing data)](#geo-files-routing-data)
 - [Documentation](#documentation)
 - [API](#api)
@@ -348,6 +349,15 @@ By default the app will be run on `http://localhost:8000/dashboard`. You can con
 | REVOKED_SUB_SUPPORT_URL                  | Support URL shown for revoked links (falls back to `SUB_SUPPORT_URL` if unset)                                           |
 | REVOKED_SUB_UPDATE_INTERVAL              | Subscription update interval advertised for revoked links, in hours (default: `12`)                                      |
 | REVOKED_SUB_ANNOUNCE                     | Announce header sent along with the stub subscription for revoked links                                                  |
+| TRUSTED_PROXIES                          | Comma-separated IPs/networks of your reverse proxies; only their `X-Real-IP` / `X-Forwarded-For` / `X-Forwarded-Host` are trusted for the client IP and domain (default: `127.0.0.1,::1`) |
+| HWID_STRICT_MODE                         | For users with a device limit, also refuse clients that send no `x-hwid` header (default: `False`) |
+| HWID_LIMIT_SUB_LINK                      | Link for the stub served when the device limit is hit (falls back to `REVOKED_SUB_LINK`, `EXPIRED_SUB_LINK`, `DELETED_SUB_LINK`, then a dead placeholder) |
+| HWID_LIMIT_SUB_TITLES                    | `\|`-separated messages shown instead of the config when the device limit is hit |
+| HWID_MISSING_SUB_TITLES                  | `\|`-separated messages shown in strict mode to clients without `x-hwid` |
+| HWID_LIMIT_SUB_SUPPORT_URL               | Support link for the device limit stub (falls back to `SUB_SUPPORT_URL`) |
+| HWID_LIMIT_SUB_UPDATE_INTERVAL           | Subscription update interval in hours announced with the device limit stub (default: `1`) |
+| HWID_LIMIT_SUB_ANNOUNCE                  | Announce header sent with the device limit stub |
+| SUB_LOG_RETENTION_DAYS                   | Days to keep subscription logs, `0` keeps them forever (default: `30`) |
 | EXTRA_SUB_ENABLED                        | Append extra links to the end of v2ray-format subscriptions for active users (default: `False`)                          |
 | EXTRA_SUB_LINKS                          | Pipe (`\|`)-separated links appended to the end of active users' v2ray subscriptions                                    |
 | EXTRA_SUB_REQUIRED_INBOUND               | Comma-separated inbound tags required for a user to receive `EXTRA_SUB_LINKS`; empty means all active users get them     |
@@ -436,6 +446,16 @@ AUTO_SERVER_EXCLUDE_PROTOCOLS=hysteria
 Wrap `AUTO_SERVER_GROUPS` and `AUTO_SERVER_ALL_REMARK` in quotes in `.env`.
 
 > If an AUTO profile contains a Hysteria2 server and the client's Xray-core has no `hysteria` outbound, the client fails to start that whole profile, not just the one server. Keep Hysteria2 in its own group and exclude it from the all-servers profile with `AUTO_SERVER_EXCLUDE_PROTOCOLS=hysteria`.
+
+## HWID device limit and subscription logs
+
+Each user has a **device limit** (`hwid_limit`, set in the user dialog; `0` = unlimited, the default). Devices are told apart by the `x-hwid` header that Happ, v2RayTun and other clients send with the subscription request, along with `x-device-os`, `x-ver-os` and `x-device-model`.
+
+- A device is bound on its first successful fetch. Bound devices always pass; a new one over the limit gets a stub subscription (`HWID_LIMIT_SUB_*`) instead of the config, so the user sees the reason in the app. Unbind devices in the user dialog to free slots.
+- Clients without `x-hwid` (v2rayN, Clash, Streisand...) pass by default. With `HWID_STRICT_MODE=True` users with a limit can't fetch from them (stub `HWID_MISSING_SUB_TITLES`).
+- The header is set by the client, so the limit stops sharing a link among friends, not someone determined to get around it.
+
+Every fetch of `/sub/{token}/` (not the HTML page) and `/sub/{token}/{client_type}` is logged: status (`ok`, `hwid_limit_exceeded`, `hwid_missing`, `expired`, `revoked`), device, user agent, IP, the domain the client used and the path with the token cut to 8 characters. Repeats of the same device/client/domain/path/status bump a counter instead of adding rows; rows are kept `SUB_LOG_RETENTION_DAYS` days. Behind a reverse proxy on another host, add its IP to `TRUSTED_PROXIES` to log real client IPs. See the logs in the header menu → **Subscription logs**, or via `GET /api/subscription-logs`.
 
 ## Geo files (routing data)
 

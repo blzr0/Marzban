@@ -718,9 +718,20 @@ def _device_fields(req: SubscriptionRequest) -> dict:
     }
 
 
+# Headers and query strings are whatever the holder of a subscription link sends,
+# so new rows per user are capped: varying them can't grow the tables without bound.
+# hwid_limit > 0 already caps devices; past the device cap new ones just aren't
+# tracked, past the log cap the user's stalest rows make room.
+MAX_TRACKED_HWIDS_PER_USER = 100
+MAX_SUBSCRIPTION_LOGS_PER_USER = 300
+
+
 def _upsert_user_hwid(db: Session, user_id: int, req: SubscriptionRequest, now: datetime) -> None:
     dbhwid = db.query(UserHWID).filter(UserHWID.user_id == user_id, UserHWID.hwid == req.hwid).first()
     if dbhwid is None:
+        count = db.query(func.count(UserHWID.id)).filter(UserHWID.user_id == user_id).scalar()
+        if count >= MAX_TRACKED_HWIDS_PER_USER:
+            return
         dbhwid = UserHWID(user_id=user_id, hwid=req.hwid, created_at=now)
         db.add(dbhwid)
     for key, value in _device_fields(req).items():
@@ -732,12 +743,21 @@ def _upsert_subscription_log(db: Session, user_id: int, status: SubscriptionLogS
                              req: SubscriptionRequest, now: datetime) -> None:
     # without a hwid the IP is the best stand-in for "which device"
     device_key = f"hwid:{req.hwid}" if req.hwid else f"ip:{req.ip}"
-    key = "\x1f".join([device_key, req.user_agent or "", req.host or "", req.request_path or "", status.value])
+    path = (req.request_path or "").split("?", 1)[0]
+    key = "\x1f".join([device_key, req.user_agent or "", req.host or "", path, status.value])
     key_hash = hashlib.sha256(key.encode()).hexdigest()
 
     dblog = db.query(SubscriptionLog).filter(
         SubscriptionLog.user_id == user_id, SubscriptionLog.key_hash == key_hash).first()
     if dblog is None:
+        count = db.query(func.count(SubscriptionLog.id)).filter(SubscriptionLog.user_id == user_id).scalar()
+        if count >= MAX_SUBSCRIPTION_LOGS_PER_USER:
+            # make room by dropping the user's stalest rows, so new fetches still show up
+            stale_ids = [row.id for row in (db.query(SubscriptionLog.id)
+                                            .filter(SubscriptionLog.user_id == user_id)
+                                            .order_by(SubscriptionLog.updated_at.asc(), SubscriptionLog.id.asc())
+                                            .limit(count - MAX_SUBSCRIPTION_LOGS_PER_USER + 1))]
+            db.query(SubscriptionLog).filter(SubscriptionLog.id.in_(stale_ids)).delete(synchronize_session=False)
         dblog = SubscriptionLog(user_id=user_id, key_hash=key_hash, status=status.value, hwid=req.hwid,
                                 request_path=req.request_path, count=0, created_at=now)
         db.add(dblog)

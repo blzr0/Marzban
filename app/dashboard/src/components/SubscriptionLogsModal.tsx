@@ -142,7 +142,7 @@ export const SubscriptionLogsModal: FC = () => {
   return (
     <Modal isOpen={isOpen} onClose={() => onShowingSubscriptionLogs(null)} size="6xl">
       <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
-      <ModalContent mx="3" w="full">
+      <ModalContent mx="3" w="full" maxW="min(1800px, calc(100vw - 24px))">
         <ModalHeader pt={6}>
           <HStack gap={2}>
             <Icon color="primary">
