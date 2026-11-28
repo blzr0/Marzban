@@ -279,13 +279,14 @@ def active_next_plan(
     dbuser: UserResponse = Depends(get_validated_user),
 ):
     """Reset user by next plan"""
-    dbuser = crud.reset_user_by_next(db=db, dbuser=dbuser)
-
-    if (dbuser is None or dbuser.next_plan is None):
+    # check before applying: applying the plan also clears it
+    if dbuser.next_plan is None:
         raise HTTPException(
             status_code=404,
             detail=f"User doesn't have next plan",
         )
+
+    dbuser = crud.reset_user_by_next(db=db, dbuser=dbuser)
 
     if dbuser.status in [UserStatus.active, UserStatus.on_hold]:
         bg.add_task(xray.operations.add_user, dbuser=dbuser)
@@ -332,7 +333,7 @@ def set_owner(
     dbuser = crud.set_owner(db, dbuser, new_admin)
     user = UserResponse.model_validate(dbuser)
 
-    logger.info(f'{user.username}"owner successfully set to{admin.username}')
+    logger.info(f'"{user.username}" owner successfully set to "{new_admin.username}" by "{admin.username}"')
 
     return user
 
