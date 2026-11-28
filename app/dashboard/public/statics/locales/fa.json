@@ -124,6 +124,7 @@
   "nodes.nodePort": "پورت",
   "nodes.reconnect": "اتصال مجدد",
   "nodes.reconnecting": "درحال اتصال مجدد...",
+  "nodes.trustNewCertificate": "اعتماد به گواهی جدید",
   "nodes.show-certificate": "نمایش دادن گواهی",
   "nodes.status.activeInbounds": "ورودی‌های فعال",
   "nodes.status.lastError": "آخرین خطا",

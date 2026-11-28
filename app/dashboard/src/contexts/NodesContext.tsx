@@ -65,6 +65,7 @@ export type NodeStore = {
   fetchNodesUsage: (query: FilterUsageType) => Promise<void>;
   updateNode: (node: NodeType) => Promise<unknown>;
   reconnectNode: (node: NodeType) => Promise<unknown>;
+  resetNodeCertificate: (node: NodeType) => Promise<unknown>;
   fetchNodeStatus: (nodeId: number) => Promise<NodeLiveStatusType>;
   deletingNode?: NodeType | null;
   deleteNode: () => Promise<unknown>;
@@ -114,6 +115,11 @@ export const useNodes = create<NodeStore>((set, get) => ({
   },
   reconnectNode(body) {
     return fetch(`/node/${body.id}/reconnect`, {
+      method: "POST",
+    });
+  },
+  resetNodeCertificate(body) {
+    return fetch(`/node/${body.id}/reset-certificate`, {
       method: "POST",
     });
   },

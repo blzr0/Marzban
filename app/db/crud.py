@@ -1522,11 +1522,13 @@ def update_node(db: Session, dbnode: Node, modify: NodeModify) -> Node:
     if modify.name is not None:
         dbnode.name = modify.name
 
-    if modify.address is not None:
+    if modify.address is not None and modify.address != dbnode.address:
         dbnode.address = modify.address
+        dbnode.server_cert = None  # another server, trust its certificate anew
 
-    if modify.port is not None:
+    if modify.port is not None and modify.port != dbnode.port:
         dbnode.port = modify.port
+        dbnode.server_cert = None
 
     if modify.api_port is not None:
         dbnode.api_port = modify.api_port
@@ -1541,6 +1543,14 @@ def update_node(db: Session, dbnode: Node, modify: NodeModify) -> Node:
     if modify.usage_coefficient:
         dbnode.usage_coefficient = modify.usage_coefficient
 
+    db.commit()
+    db.refresh(dbnode)
+    return dbnode
+
+
+def set_node_server_cert(db: Session, dbnode: Node, cert: Optional[str]) -> Node:
+    """Pins the node's TLS certificate, or forgets it with None."""
+    dbnode.server_cert = cert
     db.commit()
     db.refresh(dbnode)
     return dbnode

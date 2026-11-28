@@ -119,6 +119,7 @@
   "nodes.nodePort": "Порт",
   "nodes.reconnect": "Переподключиться",
   "nodes.reconnecting": "Переподключение...",
+  "nodes.trustNewCertificate": "Доверять новому сертификату",
   "nodes.show-certificate": "Показать сертификат",
   "nodes.status.activeInbounds": "Активные инбаунды",
   "nodes.status.lastError": "последняя ошибка",

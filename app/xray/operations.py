@@ -271,7 +271,8 @@ def add_node(dbnode: "DBNode"):
                                      api_port=dbnode.api_port,
                                      ssl_key=tls['key'],
                                      ssl_cert=tls['certificate'],
-                                     usage_coefficient=dbnode.usage_coefficient)
+                                     usage_coefficient=dbnode.usage_coefficient,
+                                     server_cert=dbnode.server_cert)
 
     return xray.nodes[dbnode.id]
 
@@ -308,6 +309,22 @@ def mark_node_recovered(node_id: int, node):
         return
     _change_node_status(node_id, NodeStatus.connected, version=version)
     logger.info(f"Node \"{dbnode.name}\" is working again, status set to connected")
+
+
+def _pin_node_cert(node_id: int, node):
+    """Remember the certificate the node connected with, so a different one
+    (someone in the middle) is refused next time."""
+    cert = getattr(node, "server_cert", None)
+    if not cert:
+        return
+    with GetDB() as db:
+        try:
+            dbnode = crud.get_node_by_id(db, node_id)
+            if dbnode and dbnode.server_cert != cert:
+                crud.set_node_server_cert(db, dbnode, cert)
+                logger.info(f"Pinned TLS certificate of \"{dbnode.name}\" node")
+        except SQLAlchemyError:
+            db.rollback()
 
 
 global _connecting_nodes
@@ -353,6 +370,7 @@ def connect_node(node_id, config=None):
                 logger.warning(f"Unable to sync users on \"{dbnode.name}\" node ({e}), restarting its core instead")
                 node.restart(config)
         version = node.get_version()
+        _pin_node_cert(node_id, node)
         _change_node_status(node_id, NodeStatus.connected, version=version)
         logger.info(f"Connected to \"{dbnode.name}\" node, xray run on v{version}")
 

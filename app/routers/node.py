@@ -224,6 +224,22 @@ def reconnect_node(
     return {"detail": "Reconnection task scheduled"}
 
 
+@router.post("/node/{node_id}/reset-certificate")
+def reset_node_certificate(
+    bg: BackgroundTasks,
+    dbnode: NodeResponse = Depends(get_node),
+    db: Session = Depends(get_db),
+    _: Admin = Depends(Admin.check_sudo_admin),
+):
+    """Forget the node's pinned TLS certificate (e.g. after reinstalling the
+    node) and reconnect, trusting whatever certificate it presents now."""
+    crud.set_node_server_cert(db, dbnode, None)
+    xray.operations.remove_node(dbnode.id)
+    bg.add_task(xray.operations.connect_node, node_id=dbnode.id)
+    logger.info(f'Pinned certificate of node "{dbnode.name}" reset')
+    return {"detail": "Reconnection task scheduled"}
+
+
 @router.delete("/node/{node_id}")
 def remove_node(
     dbnode: NodeResponse = Depends(get_node),

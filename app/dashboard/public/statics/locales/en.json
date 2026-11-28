@@ -119,6 +119,7 @@
   "nodes.nodePort": "Port",
   "nodes.reconnect": "Reconnect",
   "nodes.reconnecting": "Reconnecting...",
+  "nodes.trustNewCertificate": "Trust new certificate",
   "nodes.show-certificate": "Show certificate",
   "nodes.status.activeInbounds": "Active inbounds",
   "nodes.status.lastError": "last error",

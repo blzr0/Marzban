@@ -103,7 +103,8 @@ type AccordionInboundType = {
 };
 
 const NodeAccordion: FC<AccordionInboundType> = ({ toggleAccordion, node }) => {
-  const { updateNode, reconnectNode, setDeletingNode } = useNodes();
+  const { updateNode, reconnectNode, resetNodeCertificate, setDeletingNode } =
+    useNodes();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -132,7 +133,18 @@ const NodeAccordion: FC<AccordionInboundType> = ({ toggleAccordion, node }) => {
     }
   );
 
-  const nodeStatus: Status = isReconnecting
+  const { isLoading: isResettingCert, mutate: resetCert } = useMutation(
+    resetNodeCertificate.bind(null, node),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(FetchNodesQueryKey);
+      },
+    }
+  );
+  // matches NODE_CERT_CHANGED in app/xray/node.py
+  const certChanged = !!node.message?.startsWith("Node certificate changed");
+
+  const nodeStatus: Status = isReconnecting || isResettingCert
     ? "connecting"
     : node.status
     ? node.status
@@ -194,6 +206,18 @@ const NodeAccordion: FC<AccordionInboundType> = ({ toggleAccordion, node }) => {
                   <Text marginInlineEnd={0}>{node.message}</Text>
                 </HStack>
                 <HStack justifyContent="flex-end" w="full">
+                  {certChanged && (
+                    <Button
+                      size="sm"
+                      colorScheme="red"
+                      variant="outline"
+                      aria-label="trust new node certificate"
+                      onClick={() => resetCert()}
+                      disabled={isResettingCert}
+                    >
+                      {t("nodes.trustNewCertificate")}
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     aria-label="reconnect node"

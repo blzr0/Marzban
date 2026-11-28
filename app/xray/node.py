@@ -52,6 +52,21 @@ class SANIgnoringAdaptor(HTTPAdapter):
 
 
 NODE_STATUS_UNSUPPORTED = "Node doesn't expose live status - update Marzban-node"
+# the dashboard keys its "trust new certificate" button off this prefix
+NODE_CERT_CHANGED = ("Node certificate changed - if the node was reinstalled, "
+                     "trust its new certificate in the panel")
+
+
+def same_cert(a: str, b: str) -> bool:
+    try:
+        return ssl.PEM_cert_to_DER_cert(a) == ssl.PEM_cert_to_DER_cert(b)
+    except ValueError:
+        return False
+
+
+class NodeCertChangedError(ConnectionError):
+    def __init__(self):
+        super().__init__(NODE_CERT_CHANGED)
 
 
 class NodeAPIError(Exception):
@@ -67,7 +82,8 @@ class ReSTXRayNode:
                  api_port: int,
                  ssl_key: str,
                  ssl_cert: str,
-                 usage_coefficient: float = 1):
+                 usage_coefficient: float = 1,
+                 server_cert: str = None):
 
         self.address = address
         self.port = port
@@ -75,6 +91,8 @@ class ReSTXRayNode:
         self.ssl_key = ssl_key
         self.ssl_cert = ssl_cert
         self.usage_coefficient = usage_coefficient
+        # pinned node certificate; None until the first successful connect
+        self.server_cert = server_cert
 
         self._keyfile = string_to_temp_file(ssl_key)
         self._certfile = string_to_temp_file(ssl_cert)
@@ -86,10 +104,7 @@ class ReSTXRayNode:
         self._session_id = None
         self._rest_api_url = f"https://{self.address.strip('/')}:{self.port}"
 
-        self._ssl_context = ssl.create_default_context()
-        self._ssl_context.check_hostname = False
-        self._ssl_context.verify_mode = ssl.CERT_NONE
-        self._ssl_context.load_cert_chain(certfile=self.session.cert[0], keyfile=self.session.cert[1])
+        self._ssl_context = None
         self._logs_ws_url = f"wss://{self.address.strip('/')}:{self.port}/logs"
         self._logs_queues = []
         self._logs_bg_thread = threading.Thread(target=self._bg_fetch_logs, daemon=True)
@@ -172,12 +187,26 @@ class ReSTXRayNode:
         return self._api
 
     def connect(self):
-        self._node_cert = ssl.get_server_certificate((self.address, self.port))
+        cert = ssl.get_server_certificate((self.address, self.port))
+        if self.server_cert and not same_cert(cert, self.server_cert):
+            raise NodeCertChangedError()
+        # trust only this certificate from here on: requests, the logs
+        # websocket and the gRPC API all verify against it
+        self._node_cert = self.server_cert or cert
         self._node_certfile = string_to_temp_file(self._node_cert)
         self.session.verify = self._node_certfile.name
 
+        # no system CAs: with hostnames unchecked, any publicly signed
+        # certificate would pass otherwise
+        self._ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        self._ssl_context.check_hostname = False
+        self._ssl_context.verify_mode = ssl.CERT_REQUIRED
+        self._ssl_context.load_cert_chain(certfile=self.session.cert[0], keyfile=self.session.cert[1])
+        self._ssl_context.load_verify_locations(cadata=self._node_cert)
+
         res = self.make_request("/connect", timeout=15)
         self._session_id = res['session_id']
+        self.server_cert = self._node_cert
 
     def disconnect(self):
         self.make_request("/disconnect", timeout=10)
@@ -298,7 +327,6 @@ class ReSTXRayNode:
         while self._logs_queues:
             try:
                 websocket_url = f"{self._logs_ws_url}?session_id={self._session_id}&interval=0.7"
-                self._ssl_context.load_verify_locations(self.session.verify)
                 ws = create_connection(websocket_url, sslopt={"context": self._ssl_context}, timeout=2)
                 while self._logs_queues:
                     try:
@@ -599,7 +627,8 @@ class XRayNode:
                 api_port: int,
                 ssl_key: str,
                 ssl_cert: str,
-                usage_coefficient: float = 1):
+                usage_coefficient: float = 1,
+                server_cert: str = None):
 
         # trying to detect what's the server of node
         try:
@@ -616,7 +645,8 @@ class XRayNode:
                 api_port=api_port,
                 ssl_key=ssl_key,
                 ssl_cert=ssl_cert,
-                usage_coefficient=usage_coefficient
+                usage_coefficient=usage_coefficient,
+                server_cert=server_cert
             )
         except Exception:
             # if might be rpyc

@@ -119,6 +119,7 @@
   "nodes.nodePort": "端口",
   "nodes.reconnect": "重新连接",
   "nodes.reconnecting": "重连中...",
+  "nodes.trustNewCertificate": "信任新证书",
   "nodes.show-certificate": "如何证书",
   "nodes.status.activeInbounds": "活动入站",
   "nodes.status.lastError": "最后错误",
