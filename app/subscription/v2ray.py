@@ -1489,6 +1489,16 @@ class V2rayJsonConfig(str):
                 if isinstance(extra, dict):
                     xhttp_settings["extra"] = extra
 
+            # `fm` is the link's streamSettings.finalmask (e.g. a TLS
+            # ClientHello fragment), also carried as JSON; keep it verbatim
+            if params.get("fm"):
+                try:
+                    finalmask = json.loads(params["fm"])
+                except ValueError:
+                    finalmask = None
+                if isinstance(finalmask, dict):
+                    outbound["streamSettings"]["finalmask"] = finalmask
+
         elif protocol == "hysteria2":
             outbound = self.hysteria2_outbound(
                 address=address,
