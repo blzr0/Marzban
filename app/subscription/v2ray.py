@@ -1512,6 +1512,15 @@ class V2rayJsonConfig(str):
         else:
             return
 
+        # certificate checks from the link: `vcn` names to verify the peer
+        # certificate against (instead of the SNI), `pcs` pinned SHA256 hashes
+        tls_settings = outbound["streamSettings"].get("tlsSettings")
+        if tls_settings is not None:
+            if params.get("vcn"):
+                tls_settings["verifyPeerCertByName"] = params["vcn"]
+            if params.get("pcs"):
+                tls_settings["pinnedPeerCertSha256"] = params["pcs"]
+
         outbounds = [outbound]
         self.add_fragment_mask(outbound["streamSettings"], fragment)
         extra_outbound = self.make_dialer_outbound(noises)
