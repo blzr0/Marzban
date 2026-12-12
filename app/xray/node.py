@@ -187,7 +187,7 @@ class ReSTXRayNode:
         return self._api
 
     def connect(self):
-        cert = ssl.get_server_certificate((self.address, self.port))
+        cert = ssl.get_server_certificate((self.address, self.port), timeout=10)
         if self.server_cert and not same_cert(cert, self.server_cert):
             raise NodeCertChangedError()
         # trust only this certificate from here on: requests, the logs
