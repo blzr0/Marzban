@@ -87,6 +87,7 @@ USE_CUSTOM_JSON_FOR_V2RAYNG = config("USE_CUSTOM_JSON_FOR_V2RAYNG", default=Fals
 USE_CUSTOM_JSON_FOR_STREISAND = config("USE_CUSTOM_JSON_FOR_STREISAND", default=False, cast=bool)
 USE_CUSTOM_JSON_FOR_HAPP = config("USE_CUSTOM_JSON_FOR_HAPP", default=False, cast=bool)
 USE_CUSTOM_JSON_FOR_INCY = config("USE_CUSTOM_JSON_FOR_INCY", cast=bool, default=False)
+USE_CUSTOM_JSON_FOR_DODO = config("USE_CUSTOM_JSON_FOR_DODO", cast=bool, default=False)
 
 # XHTTP mode served to iOS clients instead of the inbound's own (e.g. packet-up,
 # when long-lived stream-one connections get dropped there); empty = no override

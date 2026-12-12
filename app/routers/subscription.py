@@ -47,6 +47,7 @@ from config import (
     SUB_UPDATE_INTERVAL,
     SUBSCRIPTION_PAGE_TEMPLATE,
     USE_CUSTOM_JSON_DEFAULT,
+    USE_CUSTOM_JSON_FOR_DODO,
     USE_CUSTOM_JSON_FOR_HAPP,
     USE_CUSTOM_JSON_FOR_INCY,
     USE_CUSTOM_JSON_FOR_STREISAND,
@@ -125,7 +126,7 @@ def build_v2ray_response(user: "UserResponse", headers: dict, extra_links: list,
 
 def resolve_client_format(user_agent: str) -> tuple:
     """(config_format, reverse) served to a client, picked by its User-Agent."""
-    if re.match(r'^([Cc]lash-verge|[Cc]lash[-\.]?[Mm]eta|[Ff][Ll][Cc]lash|[Mm]ihomo)', user_agent):
+    if re.match(r'^([Cc]lash-verge|[Cc]lash[-\.]?[Mm]eta|[Ff][Ll][Cc]lash|[Mm]ihomo|[Mm]ihomet)', user_agent):
         return "clash-meta", False
     if re.match(r'^([Cc]lash|[Ss]tash)', user_agent):
         return "clash", False
@@ -156,6 +157,9 @@ def resolve_client_format(user_agent: str) -> tuple:
         return "v2ray", False
 
     if (USE_CUSTOM_JSON_DEFAULT or USE_CUSTOM_JSON_FOR_INCY) and re.match(r'^INCY/', user_agent):
+        return "v2ray-json", False
+
+    if (USE_CUSTOM_JSON_DEFAULT or USE_CUSTOM_JSON_FOR_DODO) and re.match(r'^DoDoApp/', user_agent):
         return "v2ray-json", False
 
     return "v2ray", False
