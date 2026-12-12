@@ -17,6 +17,15 @@ from app.models.user import UserStatus
 from app.utils.crypto import get_cert_SANs
 from config import DEBUG, XRAY_EXCLUDE_INBOUND_TAGS, XRAY_FALLBACKS_INBOUND_TAG
 
+# XHTTP fields the client has to share with the server (Xray 26.x request
+# shape obfuscation), passed through to subscriptions as-is
+XHTTP_OBFS_FIELDS = (
+    "xPaddingObfsMode", "xPaddingKey", "xPaddingHeader", "xPaddingPlacement", "xPaddingMethod",
+    "uplinkHTTPMethod", "uplinkDataPlacement", "uplinkDataKey", "uplinkChunkSize",
+    "sessionIDPlacement", "sessionIDKey", "sessionIDTable", "sessionIDLength",
+    "seqPlacement", "seqKey",
+)
+
 
 def merge_dicts(a, b):  # B will override A dictionary key and values
     for key, value in b.items():
@@ -323,6 +332,12 @@ class XRayConfig(dict):
                     ds = extra.get('downloadSettings', net_settings.get('downloadSettings'))
                     if ds:
                         settings['downloadSettings'] = ds
+                    # HTTP-shape obfuscation (padding/session/seq/uplink placement, uplink
+                    # method) must match on both sides. Xray reads only `extra` when it is
+                    # set, so take the fields from wherever the server takes them
+                    obfs_src = extra or net_settings
+                    settings['xhttp_obfs'] = {
+                        key: obfs_src[key] for key in XHTTP_OBFS_FIELDS if key in obfs_src}
 
                 elif net == 'kcp':
                     # Xray 26+ silently ignores kcpSettings.header/seed -

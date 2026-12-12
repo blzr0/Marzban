@@ -87,6 +87,7 @@ class V2rayShareLink(str):
                 keepAlivePeriod=inbound.get("keepAlivePeriod", 0),
                 xmux=inbound.get("xmux", {}),
                 downloadSettings=inbound.get("downloadSettings"),
+                xhttp_obfs=inbound.get("xhttp_obfs"),
             )
 
         elif inbound["protocol"] == "vless":
@@ -121,6 +122,7 @@ class V2rayShareLink(str):
                 keepAlivePeriod=inbound.get("keepAlivePeriod", 0),
                 xmux=inbound.get("xmux", {}),
                 downloadSettings=inbound.get("downloadSettings"),
+                xhttp_obfs=inbound.get("xhttp_obfs"),
             )
 
         elif inbound["protocol"] == "trojan":
@@ -154,6 +156,7 @@ class V2rayShareLink(str):
                 keepAlivePeriod=inbound.get("keepAlivePeriod", 0),
                 xmux=inbound.get("xmux", {}),
                 downloadSettings=inbound.get("downloadSettings"),
+                xhttp_obfs=inbound.get("xhttp_obfs"),
             )
 
         elif inbound["protocol"] == "shadowsocks":
@@ -211,6 +214,7 @@ class V2rayShareLink(str):
             keepAlivePeriod: int = 0,
             xmux: dict = {},
             downloadSettings: dict = None,
+            xhttp_obfs: dict = None,
     ):
         payload = {
             "add": address,
@@ -269,6 +273,8 @@ class V2rayShareLink(str):
                 extra["xmux"] = xmux_out
             if downloadSettings:
                 extra["downloadSettings"] = downloadSettings
+            if xhttp_obfs:
+                extra.update(xhttp_obfs)
             payload["type"] = mode
             payload["extra"] = extra
 
@@ -315,6 +321,7 @@ class V2rayShareLink(str):
               keepAlivePeriod: int = 0,
               xmux: dict = {},
               downloadSettings: dict = None,
+              xhttp_obfs: dict = None,
               ):
 
         payload = {
@@ -357,6 +364,8 @@ class V2rayShareLink(str):
                 extra["xmux"] = xmux_out
             if downloadSettings:
                 extra["downloadSettings"] = downloadSettings
+            if xhttp_obfs:
+                extra.update(xhttp_obfs)
             payload["extra"] = json.dumps(extra, separators=(',', ':'))
 
         elif net == 'kcp':
@@ -429,6 +438,7 @@ class V2rayShareLink(str):
                keepAlivePeriod: int = 0,
                xmux: dict = {},
                downloadSettings: dict = None,
+               xhttp_obfs: dict = None,
                ):
 
         payload = {
@@ -465,6 +475,8 @@ class V2rayShareLink(str):
                 extra["xmux"] = xmux_out
             if downloadSettings:
                 extra["downloadSettings"] = downloadSettings
+            if xhttp_obfs:
+                extra.update(xhttp_obfs)
             payload["extra"] = json.dumps(extra, separators=(',', ':'))
 
         elif net == 'quic':
@@ -762,6 +774,7 @@ class V2rayJsonConfig(str):
                          noGRPCHeader: bool = False,
                          keepAlivePeriod: int = 0,
                          downloadSettings: dict = None,
+                         xhttp_obfs: dict = None,
                          ) -> dict:
         config = copy.deepcopy(self.settings.get("splithttpSettings", {}))
 
@@ -786,6 +799,8 @@ class V2rayJsonConfig(str):
             extra["xmux"] = xmux_out
         if downloadSettings:
             extra["downloadSettings"] = downloadSettings
+        if xhttp_obfs:
+            extra.update(xhttp_obfs)
 
         return config
 
@@ -1191,6 +1206,7 @@ class V2rayJsonConfig(str):
                             heartbeatPeriod: int = 0,
                             keepAlivePeriod: int = 0,
                             downloadSettings: dict = None,
+                            xhttp_obfs: dict = None,
                             finalmask_udp: list = None,
                             kcp_settings: dict = None,
                             ) -> dict:
@@ -1228,6 +1244,7 @@ class V2rayJsonConfig(str):
                                                     noGRPCHeader=noGRPCHeader,
                                                     keepAlivePeriod=keepAlivePeriod,
                                                     downloadSettings=downloadSettings,
+                                                    xhttp_obfs=xhttp_obfs,
                                                     )
         else:
             network_setting = {}
@@ -1415,6 +1432,7 @@ class V2rayJsonConfig(str):
             heartbeatPeriod=inbound.get("heartbeatPeriod", 0),
             keepAlivePeriod=inbound.get("keepAlivePeriod", 0),
             downloadSettings=inbound.get("downloadSettings"),
+            xhttp_obfs=inbound.get("xhttp_obfs"),
             finalmask_udp=inbound.get("finalmask_udp"),
             kcp_settings=inbound.get("kcp_settings"),
         )
