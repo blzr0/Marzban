@@ -431,7 +431,9 @@ def process_inbounds_and_tags(
 
                 conf.add(
                     remark=host["remark"].format_map(format_variables),
-                    address=address.format_map(format_variables),
+                    # bare IPv6 ({SERVER_IPV6} comes bracketed): formats with a separate
+                    # port field need it as is, share links add the brackets themselves
+                    address=address.format_map(format_variables).strip("[]"),
                     inbound=host_inbound,
                     settings=settings.model_dump()
                 )
