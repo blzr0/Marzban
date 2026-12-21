@@ -237,7 +237,7 @@ class SingBoxConfiguration(str):
             "server_port": port,
         }
 
-        if net in ('tcp', 'raw', 'kcp') and headers != 'http' and (tls or tls != 'none'):
+        if net in ('tcp', 'raw', 'kcp') and headers != 'http' and tls in ('tls', 'reality'):
             if flow:
                 config["flow"] = flow
 
