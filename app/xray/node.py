@@ -55,6 +55,9 @@ NODE_STATUS_UNSUPPORTED = "Node doesn't expose live status - update Marzban-node
 # the dashboard keys its "trust new certificate" button off this prefix
 NODE_CERT_CHANGED = ("Node certificate changed - if the node was reinstalled, "
                      "trust its new certificate in the panel")
+# same prefix, so the dashboard offers the same button
+NODE_CERT_PINNED_NOT_REST = ("Node certificate is pinned, but the node doesn't answer over REST - "
+                             "if it was switched to RPyC, trust its certificate in the panel")
 
 
 def same_cert(a: str, b: str) -> bool:
@@ -67,6 +70,11 @@ def same_cert(a: str, b: str) -> bool:
 class NodeCertChangedError(ConnectionError):
     def __init__(self):
         super().__init__(NODE_CERT_CHANGED)
+
+
+class NodeCertPinnedNotRESTError(ConnectionError):
+    def __init__(self, detail: str):
+        super().__init__(f"{NODE_CERT_PINNED_NOT_REST} ({detail})")
 
 
 class NodeAPIError(Exception):
@@ -204,7 +212,14 @@ class ReSTXRayNode:
         self._ssl_context.load_cert_chain(certfile=self.session.cert[0], keyfile=self.session.cert[1])
         self._ssl_context.load_verify_locations(cadata=self._node_cert)
 
-        res = self.make_request("/connect", timeout=15)
+        try:
+            res = self.make_request("/connect", timeout=15)
+        except NodeAPIError as exc:
+            # the pinned certificate matched, so this is our node, just not
+            # speaking REST any more
+            if exc.status_code == 0 and self.server_cert:
+                raise NodeCertPinnedNotRESTError(exc.detail) from exc
+            raise
         self._session_id = res['session_id']
         self.server_cert = self._node_cert
 
@@ -629,6 +644,20 @@ class XRayNode:
                 ssl_cert: str,
                 usage_coefficient: float = 1,
                 server_cert: str = None):
+
+        # A pinned certificate means the node was reached over REST before.
+        # Never fall back to RPyC for it: that client trusts any certificate,
+        # so whoever can break the probe below would get the full config.
+        if server_cert:
+            return ReSTXRayNode(
+                address=address,
+                port=port,
+                api_port=api_port,
+                ssl_key=ssl_key,
+                ssl_cert=ssl_cert,
+                usage_coefficient=usage_coefficient,
+                server_cert=server_cert
+            )
 
         # trying to detect what's the server of node
         try:

@@ -141,8 +141,8 @@ const NodeAccordion: FC<AccordionInboundType> = ({ toggleAccordion, node }) => {
       },
     }
   );
-  // matches NODE_CERT_CHANGED in app/xray/node.py
-  const certChanged = !!node.message?.startsWith("Node certificate changed");
+  // matches NODE_CERT_CHANGED and NODE_CERT_PINNED_NOT_REST in app/xray/node.py
+  const certChanged = !!node.message?.startsWith("Node certificate ");
 
   const nodeStatus: Status = isReconnecting || isResettingCert
     ? "connecting"
