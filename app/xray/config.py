@@ -27,6 +27,14 @@ XHTTP_OBFS_FIELDS = (
 )
 
 
+def xtls_flow_supported(inbound: dict) -> bool:
+    """XTLS flow only works over TCP (raw) and mKCP with TLS or Reality and no
+    HTTP header obfuscation; clients on other inbounds must have it dropped."""
+    return (inbound.get('network', 'tcp') in ('tcp', 'raw', 'kcp')
+            and inbound.get('tls') in ('tls', 'reality')
+            and inbound.get('header_type') != 'http')
+
+
 def merge_dicts(a, b):  # B will override A dictionary key and values
     for key, value in b.items():
         if isinstance(value, dict) and key in a and isinstance(a[key], dict):
@@ -525,17 +533,7 @@ class XRayConfig(dict):
                             client["auth"] = client.pop("password")
 
                         # XTLS currently only supports transmission methods of TCP and mKCP
-                        if client.get('flow') and (
-                                inbound.get('network', 'tcp') not in ('tcp', 'raw', 'kcp')
-                                or
-                                (
-                                    inbound.get('network', 'tcp') in ('tcp', 'raw', 'kcp')
-                                    and
-                                    inbound.get('tls') not in ('tls', 'reality')
-                                )
-                                or
-                                inbound.get('header_type') == 'http'
-                        ):
+                        if client.get('flow') and not xtls_flow_supported(inbound):
                             del client['flow']
 
                         clients.append(client)

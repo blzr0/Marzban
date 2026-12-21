@@ -10,6 +10,7 @@ from app.models.node import NodeStatus
 from app.models.proxy import ProxyTypes
 from app.models.user import UserResponse
 from app.utils.concurrency import threaded_function
+from app.xray.config import xtls_flow_supported
 from app.xray.node import XRayNode
 from config import INBOUNDS
 from xray_api import XRay as XRayAPI
@@ -84,17 +85,7 @@ def add_user(dbuser: "DBUser"):
             account = proxy_type.account_model(email=email, **proxy_settings)
 
             # XTLS currently only supports transmission methods of TCP and mKCP
-            if getattr(account, 'flow', None) and (
-                inbound.get('network', 'tcp') not in ('tcp', 'kcp')
-                or
-                (
-                    inbound.get('network', 'tcp') in ('tcp', 'kcp')
-                    and
-                    inbound.get('tls') not in ('tls', 'reality')
-                )
-                or
-                inbound.get('header_type') == 'http'
-            ):
+            if getattr(account, 'flow', None) and not xtls_flow_supported(inbound):
                 account.flow = XTLSFlows.NONE
 
             if _is_on_local_core(inbound_tag):
@@ -132,17 +123,7 @@ def update_user(dbuser: "DBUser"):
             account = proxy_type.account_model(email=email, **proxy_settings)
 
             # XTLS currently only supports transmission methods of TCP and mKCP
-            if getattr(account, 'flow', None) and (
-                inbound.get('network', 'tcp') not in ('tcp', 'kcp')
-                or
-                (
-                    inbound.get('network', 'tcp') in ('tcp', 'kcp')
-                    and
-                    inbound.get('tls') not in ('tls', 'reality')
-                )
-                or
-                inbound.get('header_type') == 'http'
-            ):
+            if getattr(account, 'flow', None) and not xtls_flow_supported(inbound):
                 account.flow = XTLSFlows.NONE
 
             if _is_on_local_core(inbound_tag):
