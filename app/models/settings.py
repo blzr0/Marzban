@@ -14,6 +14,8 @@ class SettingResponse(BaseModel):
     reset_source: Literal["env", "default"]
     max_length: Optional[int] = None
     choices: Optional[List[str]] = None
+    # EXTRA_SUB_LINKS: {"links": {link: LinkInfo}} for every link in value and reset_value
+    meta: Optional[Dict[str, Any]] = None
 
 
 class SettingsWarning(BaseModel):
@@ -29,3 +31,15 @@ class SettingsResponse(BaseModel):
 
 class SettingsModify(BaseModel):
     values: Dict[str, Any]
+
+
+class LinkInfo(BaseModel):
+    valid: bool
+    protocol: str
+    port: Optional[int] = None
+    remark: str = ""
+    address: str = ""
+
+
+class LinkParse(BaseModel):
+    link: str

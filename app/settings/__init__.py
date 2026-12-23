@@ -9,43 +9,61 @@ the only copy that has to stay in sync.
 import json
 import os
 import threading
-from typing import Any, Dict, Optional
+from functools import lru_cache
+from typing import Any, Dict, Optional, Tuple
 
 import config
-from app.settings.registry import REGISTRY, SettingDef
+from app.settings.registry import REGISTRY, SettingDef, runtime_from_env, runtime_from_stored
 
 _lock = threading.Lock()
-_overrides: Optional[Dict[str, Any]] = None
+# key -> (stored value, runtime value)
+_cache: Optional[Dict[str, Tuple[Any, Any]]] = None
 
 
-def _rows_to_overrides(rows) -> Dict[str, Any]:
-    return {row.key: json.loads(row.value) for row in rows if row.key in REGISTRY}
+def _rows_to_cache(rows) -> Dict[str, Tuple[Any, Any]]:
+    cache = {}
+    for row in rows:
+        definition = REGISTRY.get(row.key)
+        if definition is not None:
+            stored = json.loads(row.value)
+            cache[row.key] = (stored, runtime_from_stored(definition, stored))
+    return cache
 
 
 def reload(db) -> None:
     """Re-read the table; call after a commit that changed it."""
     from app.db import crud
 
-    global _overrides
+    global _cache
     with _lock:
-        _overrides = _rows_to_overrides(crud.get_settings(db))
+        _cache = _rows_to_cache(crud.get_settings(db))
 
 
-def overrides() -> Dict[str, Any]:
-    global _overrides
-    if _overrides is None:
+def _current() -> Dict[str, Tuple[Any, Any]]:
+    global _cache
+    if _cache is None:
         from app.db import GetDB, crud
 
         with _lock:
-            if _overrides is None:
+            if _cache is None:
                 with GetDB() as db:
-                    _overrides = _rows_to_overrides(crud.get_settings(db))
-    return _overrides
+                    _cache = _rows_to_cache(crud.get_settings(db))
+    return _cache
+
+
+def overrides() -> Dict[str, Any]:
+    """{key: stored value} of everything changed in the dashboard."""
+    return {key: stored for key, (stored, _) in _current().items()}
 
 
 def env_value(key: str) -> Any:
-    """The value a reset goes back to: from .env, else config.py's default."""
+    """What config.py holds: from .env, else its default. A reset goes back to it."""
     return getattr(config, key)
+
+
+@lru_cache(maxsize=None)
+def env_runtime(key: str) -> Any:
+    return runtime_from_env(REGISTRY[key], env_value(key))
 
 
 def env_source(key: str) -> str:
@@ -62,10 +80,11 @@ def env_source(key: str) -> str:
 
 
 def get(key: str) -> Any:
-    current = overrides()
-    if key in current:
-        return current[key]
-    return env_value(key)
+    """The runtime value of a registry key."""
+    entry = _current().get(key)
+    if entry is not None:
+        return entry[1]
+    return env_runtime(key)
 
 
 def get_definition(key: str) -> Optional[SettingDef]:
