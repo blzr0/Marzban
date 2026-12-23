@@ -51,6 +51,8 @@ type DashboardStateType = {
   resetUsageUser: User | null;
   revokeSubscriptionUser: User | null;
   isEditingCore: boolean;
+  isEditingSettings: boolean;
+  onEditingSettings: (isEditingSettings: boolean) => void;
   // open subscription logs modal, pre-filtered by username ("" = all users)
   subscriptionLogsUsername: string | null;
   onShowingSubscriptionLogs: (username: string | null) => void;
@@ -139,6 +141,8 @@ export const useDashboard = create(
     },
     inbounds: new Map(),
     isEditingCore: false,
+    isEditingSettings: false,
+    onEditingSettings: (isEditingSettings) => set({ isEditingSettings }),
     subscriptionLogsUsername: null,
     onShowingSubscriptionLogs: (subscriptionLogsUsername) => set({ subscriptionLogsUsername }),
     refetchUsers: () => {
