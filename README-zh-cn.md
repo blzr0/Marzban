@@ -353,7 +353,7 @@ server {
 | EXTRA_SUB_LINKS                          | 以 `\|` 分隔的链接，追加到活跃用户订阅末尾                                                                     |
 | EXTRA_SUB_REQUIRED_INBOUND               | 以逗号分隔的入站标记，用户需拥有其中至少一个才能获得 `EXTRA_SUB_LINKS`；留空表示所有活跃用户都可获得                                |
 
-> sudo 管理员可以在面板中（菜单 → 设置）修改 `DASHBOARD_TITLE`、`SUB_PROFILE_TITLE`、`SUB_PROFILE_TITLE_EMOJI`、`SUB_SUPPORT_URL`、`SUB_UPDATE_INTERVAL`、`SUB_ANNOUNCE`、`EXPIRED_SUB_*`、`DELETED_SUB_*` 和 `REVOKED_SUB_*` 占位订阅、`USE_CUSTOM_JSON_*` 以及 `XHTTP_MODE_IOS`。在那里保存的值优先于 `.env` 并立即生效；**重置** 会恢复 `.env` 中的值。
+> sudo 管理员可以在面板中（菜单 → 设置）修改 `DASHBOARD_TITLE`、`SUB_PROFILE_TITLE`、`SUB_PROFILE_TITLE_EMOJI`、`SUB_SUPPORT_URL`、`SUB_UPDATE_INTERVAL`、`SUB_ANNOUNCE`、`EXPIRED_SUB_*`、`DELETED_SUB_*` 和 `REVOKED_SUB_*` 占位订阅、`USE_CUSTOM_JSON_*`、`XHTTP_MODE_IOS`、额外链接（`EXTRA_SUB_*`）以及 AUTO 配置（`AUTO_SERVER_*`）。在那里保存的值优先于 `.env` 并立即生效；**重置** 会恢复 `.env` 中的值。
 
 > `EXTRA_SUB_LINKS` 以及所有 `*_SUB_LINK`/`*_SUB_TITLES` 的值在 `.env` 中都必须用引号包裹，例如 `EXTRA_SUB_LINKS="vless://...#remark|vless://...#remark"`：不加引号的 `#` 会在 `.env` 中开始一行注释并截断该行其余内容，而分享链接通常包含 `#remark` 和 `&param=value`。
 >

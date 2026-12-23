@@ -368,7 +368,7 @@ By default the app will be run on `http://localhost:8000/dashboard`. You can con
 | AUTO_SERVER_EXCLUDE_PROTOCOLS            | Comma-separated outbound protocols left out of the all-servers profile, e.g. `hysteria`                                   |
 | AUTO_SERVER_PROBE_INTERVAL               | How often the client pings each server of an AUTO profile (default: `1m`)                                                 |
 
-> Sudo admins can change `DASHBOARD_TITLE`, `SUB_PROFILE_TITLE`, `SUB_PROFILE_TITLE_EMOJI`, `SUB_SUPPORT_URL`, `SUB_UPDATE_INTERVAL`, `SUB_ANNOUNCE`, the `EXPIRED_SUB_*`, `DELETED_SUB_*` and `REVOKED_SUB_*` stubs, `USE_CUSTOM_JSON_*` and `XHTTP_MODE_IOS` in the dashboard (menu → Settings). A value saved there takes priority over `.env` and applies at once; **Reset** goes back to the `.env` value.
+> Sudo admins can change `DASHBOARD_TITLE`, `SUB_PROFILE_TITLE`, `SUB_PROFILE_TITLE_EMOJI`, `SUB_SUPPORT_URL`, `SUB_UPDATE_INTERVAL`, `SUB_ANNOUNCE`, the `EXPIRED_SUB_*`, `DELETED_SUB_*` and `REVOKED_SUB_*` stubs, `USE_CUSTOM_JSON_*`, `XHTTP_MODE_IOS`, the extra links (`EXTRA_SUB_*`) and the AUTO profiles (`AUTO_SERVER_*`) in the dashboard (menu → Settings). A value saved there takes priority over `.env` and applies at once; **Reset** goes back to the `.env` value. Extra links can be reordered and switched off there without deleting them; the `.env` format doesn't change.
 
 > `EXTRA_SUB_LINKS` and every `*_SUB_LINK`/`*_SUB_TITLES` value must be wrapped in quotes in `.env`, e.g. `EXTRA_SUB_LINKS="vless://...#remark|vless://...#remark"`: a bare `#` starts a `.env` comment and truncates the rest of the line, and share links routinely contain `#remark` and `&param=value`.
 >

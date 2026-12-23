@@ -373,7 +373,7 @@ server {
 | AUTO_SERVER_EXCLUDE_PROTOCOLS            | Протоколы outbound'ов через запятую, которые не попадают в профиль из всех серверов, например `hysteria`                      |
 | AUTO_SERVER_PROBE_INTERVAL               | Как часто клиент пингует каждый сервер AUTO-профиля (по умолчанию: `1m`)                                                      |
 
-> Sudo-админы могут менять `DASHBOARD_TITLE`, `SUB_PROFILE_TITLE`, `SUB_PROFILE_TITLE_EMOJI`, `SUB_SUPPORT_URL`, `SUB_UPDATE_INTERVAL`, `SUB_ANNOUNCE`, заглушки `EXPIRED_SUB_*`, `DELETED_SUB_*` и `REVOKED_SUB_*`, `USE_CUSTOM_JSON_*` и `XHTTP_MODE_IOS` в панели (меню → Настройки). Сохранённое там значение важнее `.env` и применяется сразу; **Сбросить** возвращает значение из `.env`.
+> Sudo-админы могут менять `DASHBOARD_TITLE`, `SUB_PROFILE_TITLE`, `SUB_PROFILE_TITLE_EMOJI`, `SUB_SUPPORT_URL`, `SUB_UPDATE_INTERVAL`, `SUB_ANNOUNCE`, заглушки `EXPIRED_SUB_*`, `DELETED_SUB_*` и `REVOKED_SUB_*`, `USE_CUSTOM_JSON_*`, `XHTTP_MODE_IOS`, дополнительные ссылки (`EXTRA_SUB_*`) и профили AUTO (`AUTO_SERVER_*`) в панели (меню → Настройки). Сохранённое там значение важнее `.env` и применяется сразу; **Сбросить** возвращает значение из `.env`. Дополнительные ссылки там можно переставлять и временно выключать, не удаляя; формат `.env` не меняется.
 
 > `EXTRA_SUB_LINKS` и любое значение `*_SUB_LINK`/`*_SUB_TITLES` обязательно нужно оборачивать в кавычки в `.env`, например `EXTRA_SUB_LINKS="vless://...#remark|vless://...#remark"`: символ `#` без кавычек начинает комментарий в `.env` и обрезает остаток строки, а ссылки на конфиги регулярно содержат `#remark` и `&param=value`.
 >

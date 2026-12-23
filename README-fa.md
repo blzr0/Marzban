@@ -338,7 +338,7 @@ server {
 |                                                           لینک‌های جدا شده با `\|`، که به انتهای اشتراک کاربران فعال افزوده می‌شوند | EXTRA_SUB_LINKS |
 |                                             تگ‌های inbound جدا شده با کاما که کاربر باید حداقل یکی از آن‌ها را داشته باشد تا `EXTRA_SUB_LINKS` دریافت کند؛ خالی یعنی همه کاربران فعال دریافت می‌کنند | EXTRA_SUB_REQUIRED_INBOUND |
 
-> ادمین‌های sudo می‌توانند `DASHBOARD_TITLE`، `SUB_PROFILE_TITLE`، `SUB_PROFILE_TITLE_EMOJI`، `SUB_SUPPORT_URL`، `SUB_UPDATE_INTERVAL`، `SUB_ANNOUNCE`، جایگزین‌های `EXPIRED_SUB_*`، `DELETED_SUB_*` و `REVOKED_SUB_*`، `USE_CUSTOM_JSON_*` و `XHTTP_MODE_IOS` را در پنل (منو ← تنظیمات) تغییر دهند. مقدار ذخیره‌شده در آنجا بر `.env` اولویت دارد و بلافاصله اعمال می‌شود؛ **بازنشانی** به مقدار `.env` برمی‌گردد.
+> ادمین‌های sudo می‌توانند `DASHBOARD_TITLE`، `SUB_PROFILE_TITLE`، `SUB_PROFILE_TITLE_EMOJI`، `SUB_SUPPORT_URL`، `SUB_UPDATE_INTERVAL`، `SUB_ANNOUNCE`، جایگزین‌های `EXPIRED_SUB_*`، `DELETED_SUB_*` و `REVOKED_SUB_*`، `USE_CUSTOM_JSON_*`، `XHTTP_MODE_IOS`، لینک‌های اضافه (`EXTRA_SUB_*`) و پروفایل‌های AUTO (`AUTO_SERVER_*`) را در پنل (منو ← تنظیمات) تغییر دهند. مقدار ذخیره‌شده در آنجا بر `.env` اولویت دارد و بلافاصله اعمال می‌شود؛ **بازنشانی** به مقدار `.env` برمی‌گردد.
 
 > مقدار `EXTRA_SUB_LINKS` و هر مقدار `*_SUB_LINK`/`*_SUB_TITLES` باید در `.env` داخل گیومه قرار بگیرد، مثلاً `EXTRA_SUB_LINKS="vless://...#remark|vless://...#remark"`: کاراکتر `#` بدون گیومه در `.env` شروع یک کامنت است و باقی خط را قطع می‌کند، و لینک‌های اشتراک معمولاً شامل `#remark` و `&param=value` هستند.
 >
