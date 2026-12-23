@@ -26,6 +26,7 @@ from app.db.models import (
     ProxyHost,
     ProxyInbound,
     ProxyTypes,
+    Setting,
     SubscriptionLog,
     System,
     User,
@@ -1728,3 +1729,24 @@ def get_users_usage_stats(db: Session, admins: Optional[List[str]] = None):
     query = query.group_by(User.id, User.username)
 
     return query.all(), seconds_into_hour
+
+
+def get_settings(db: Session) -> List[Setting]:
+    return db.query(Setting).all()
+
+
+def set_settings(db: Session, values: Dict[str, str]) -> None:
+    """Upsert {key: JSON value}; the caller commits, so either all or none are saved."""
+    existing = {row.key: row for row in db.query(Setting).filter(Setting.key.in_(list(values))).all()}
+    now = datetime.utcnow()
+    for key, value in values.items():
+        row = existing.get(key)
+        if row is None:
+            db.add(Setting(key=key, value=value, updated_at=now))
+        else:
+            row.value = value
+            row.updated_at = now
+
+
+def delete_setting(db: Session, key: str) -> bool:
+    return db.query(Setting).filter(Setting.key == key).delete() > 0
