@@ -262,7 +262,7 @@
   "subscriptionLogs.status.revoked": "已撤销",
   "subscriptionLogs.status.hwid_limit_exceeded": "设备超限",
   "subscriptionLogs.status.hwid_missing": "无 HWID",
-  "header.panelSettings": "设置",
+  "header.panelSettings": "面板设置",
   "settings.title": "面板设置",
   "settings.description": "在此保存的值优先于 .env，并立即生效。“重置”会恢复为 .env 中的值。",
   "settings.loadError": "无法加载设置",
