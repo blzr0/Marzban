@@ -10,15 +10,11 @@ from uuid import UUID
 
 from jinja2.exceptions import TemplateNotFound
 
+from app.settings import settings
 from app.subscription.funcs import get_grpc_gun, get_grpc_multi
 from app.templates import render_template
 from app.utils.helpers import UUIDEncoder
 from config import (
-    AUTO_SERVER_ALL_REMARK,
-    AUTO_SERVER_ENABLED,
-    AUTO_SERVER_EXCLUDE_PROTOCOLS,
-    AUTO_SERVER_GROUPS,
-    AUTO_SERVER_PROBE_INTERVAL,
     EXTERNAL_CONFIG,
     GRPC_USER_AGENT_TEMPLATE,
     MUX_TEMPLATE,
@@ -595,10 +591,17 @@ class V2rayJsonConfig(str):
 
         del user_agent_data, grpc_user_agent_data
 
+        # AUTO settings are read once per subscription, so one response never
+        # mixes values changed in the dashboard halfway through.
+        self.auto_enabled = settings.AUTO_SERVER_ENABLED
+        self.auto_group_tags = settings.AUTO_SERVER_GROUPS
+        self.auto_all_remark = settings.AUTO_SERVER_ALL_REMARK
+        self.auto_exclude_protocols = settings.AUTO_SERVER_EXCLUDE_PROTOCOLS
+        self.auto_probe_interval = settings.AUTO_SERVER_PROBE_INTERVAL
         # AUTO profile name -> [(remarks, proxy outbound, dialer outbound or None)].
         # Explicit groups are pre-created so they keep the AUTO_SERVER_GROUPS order;
         # automatic ones are appended in order of first appearance.
-        self.auto_groups = {name: [] for name, _ in AUTO_SERVER_GROUPS}
+        self.auto_groups = {name: [] for name, _ in self.auto_group_tags}
         self.auto_all = []
 
     def add_config(self, remarks, outbounds, inbound_tag=None):
@@ -607,7 +610,7 @@ class V2rayJsonConfig(str):
         json_template["outbounds"] = outbounds + json_template["outbounds"]
         self.config.append(json_template)
 
-        if AUTO_SERVER_ENABLED and inbound_tag:
+        if self.auto_enabled and inbound_tag:
             self.collect_auto_candidate(remarks, outbounds, inbound_tag)
 
     @staticmethod
@@ -630,15 +633,15 @@ class V2rayJsonConfig(str):
         dialer = next((o for o in outbounds if o.get("tag") == "dialer"), None)
         candidate = (remarks, copy.deepcopy(proxy), copy.deepcopy(dialer) if dialer else None)
 
-        if AUTO_SERVER_GROUPS:
-            for name, tags in AUTO_SERVER_GROUPS:
+        if self.auto_group_tags:
+            for name, tags in self.auto_group_tags:
                 if inbound_tag in tags:
                     self.auto_groups[name].append(candidate)
         else:
             name = f"⚡ AUTO {self.auto_group_label(proxy)}"
             self.auto_groups.setdefault(name, []).append(candidate)
 
-        if AUTO_SERVER_ALL_REMARK and proxy.get("protocol", "").lower() not in AUTO_SERVER_EXCLUDE_PROTOCOLS:
+        if self.auto_all_remark and proxy.get("protocol", "").lower() not in self.auto_exclude_protocols:
             self.auto_all.append(candidate)
 
     def make_auto_config(self, remarks: str, candidates: list) -> dict:
@@ -667,7 +670,7 @@ class V2rayJsonConfig(str):
             config["observatory"] = {
                 "subjectSelector": ["auto-"],
                 "probeUrl": "https://www.gstatic.com/generate_204",
-                "probeInterval": AUTO_SERVER_PROBE_INTERVAL,
+                "probeInterval": self.auto_probe_interval,
                 "enableConcurrency": True,
             }
 
@@ -690,11 +693,11 @@ class V2rayJsonConfig(str):
     def insert_auto_configs(self):
         """Put the AUTO profiles at the top of the subscription. Call after all
         hosts are added (and reversed, if requested) but before extra links."""
-        if not AUTO_SERVER_ENABLED:
+        if not self.auto_enabled:
             return
         groups = []
-        if AUTO_SERVER_ALL_REMARK:
-            groups.append((AUTO_SERVER_ALL_REMARK, self.auto_all))
+        if self.auto_all_remark:
+            groups.append((self.auto_all_remark, self.auto_all))
         groups.extend(self.auto_groups.items())
         self.config[:0] = [self.make_auto_config(name, candidates)
                            for name, candidates in groups if len(candidates) >= 2]

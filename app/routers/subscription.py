@@ -15,9 +15,6 @@ from app.settings import settings
 from app.templates import is_custom_template, render_template
 from app.utils.client_ip import get_client_ip, get_request_host
 from config import (
-    EXTRA_SUB_ENABLED,
-    EXTRA_SUB_LINKS,
-    EXTRA_SUB_REQUIRED_INBOUND,
     HWID_LIMIT_SUB_ANNOUNCE,
     HWID_LIMIT_SUB_LINK,
     HWID_LIMIT_SUB_SUPPORT_URL,
@@ -43,11 +40,6 @@ client_config = {
 }
 
 router = APIRouter(tags=['Subscription'], prefix=f'/{XRAY_SUBSCRIPTION_PATH}')
-
-EXTRA_SUB_LINKS_LIST = [link.strip() for link in EXTRA_SUB_LINKS.split("|") if link.strip()]
-EXTRA_SUB_REQUIRED_INBOUND_TAGS = {
-    tag.strip() for tag in EXTRA_SUB_REQUIRED_INBOUND.split(",") if tag.strip()
-}
 
 
 def get_hwid_stub_link() -> str:
@@ -81,15 +73,17 @@ def get_extra_sub_links(user: "UserResponse") -> list:
     of the listed inbound tags. Flat v2ray gets them as raw links, v2ray-json
     as parsed outbounds; other formats never include them.
     """
-    if not EXTRA_SUB_ENABLED or not EXTRA_SUB_LINKS_LIST:
+    links = settings.EXTRA_SUB_LINKS
+    if not settings.EXTRA_SUB_ENABLED or not links:
         return []
     if user.status != "active":
         return []
-    if EXTRA_SUB_REQUIRED_INBOUND_TAGS:
+    required_tags = set(settings.EXTRA_SUB_REQUIRED_INBOUND)
+    if required_tags:
         user_tags = {tag for tags in (user.inbounds or {}).values() for tag in tags}
-        if not user_tags & EXTRA_SUB_REQUIRED_INBOUND_TAGS:
+        if not user_tags & required_tags:
             return []
-    return EXTRA_SUB_LINKS_LIST
+    return links
 
 
 def build_v2ray_response(user: "UserResponse", headers: dict, extra_links: list, xhttp_mode: str = "") -> Response:
