@@ -24,6 +24,7 @@ import { FC, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
 import { ExtraLink, LinkInfo } from "types/Settings";
+import { useSettingsColors } from "./SettingsColors";
 
 const iconStyle = { baseStyle: { w: 4, h: 4 } };
 const UpIcon = chakra(ArrowUpIcon, iconStyle);
@@ -56,6 +57,7 @@ export const SettingsLinksEditor: FC<Props> = ({
   errorIndex,
 }) => {
   const { t } = useTranslation();
+  const { muted } = useSettingsColors();
   const [editing, setEditing] = useState<Editing | null>(null);
 
   useEffect(() => onEditingChange(editing !== null), [editing !== null]);
@@ -124,7 +126,7 @@ export const SettingsLinksEditor: FC<Props> = ({
   return (
     <VStack align="stretch" spacing={2}>
       {value.length === 0 && !editing && (
-        <Text fontSize="sm" color="gray.500">
+        <Text fontSize="sm" color={muted}>
           {t("settings.links.empty")}
         </Text>
       )}
@@ -143,7 +145,7 @@ export const SettingsLinksEditor: FC<Props> = ({
             gap={2}
             alignItems="center"
             flexWrap="wrap"
-            opacity={item.enabled ? 1 : 0.55}
+            opacity={item.enabled ? 1 : 0.7}
           >
             <Tooltip label={item.enabled ? t("settings.links.turnOff") : t("settings.links.turnOn")}>
               <Box>
@@ -163,7 +165,7 @@ export const SettingsLinksEditor: FC<Props> = ({
             </Text>
             <HStack spacing={1}>
               {meta?.protocol && <Badge fontSize="2xs">{meta.protocol}</Badge>}
-              {meta?.port && <Badge fontSize="2xs" variant="outline">{meta.port}</Badge>}
+              {meta?.port && <Badge fontSize="2xs" variant="outline" color={muted}>{meta.port}</Badge>}
               {meta && !meta.valid && (
                 <Tooltip label={t("settings.links.invalidEnv")}>
                   <Box as="span" display="inline-flex">

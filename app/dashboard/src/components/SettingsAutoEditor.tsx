@@ -16,6 +16,7 @@ import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from "@heroicons/reac
 import { FC } from "react";
 import { useTranslation } from "react-i18next";
 import { AutoGroup } from "types/Settings";
+import { useSettingsColors } from "./SettingsColors";
 import { WarnIcon } from "./SettingsLinksEditor";
 
 const iconStyle = { baseStyle: { w: 4, h: 4 } };
@@ -24,12 +25,15 @@ const DownIcon = chakra(ArrowDownIcon, iconStyle);
 const DeleteIcon = chakra(TrashIcon, iconStyle);
 const AddIcon = chakra(PlusIcon, iconStyle);
 
-export const Warning: FC<{ children: string }> = ({ children }) => (
-  <HStack fontSize="xs" color="yellow.600" _dark={{ color: "yellow.300" }} alignItems="flex-start" spacing={1.5}>
-    <WarnIcon flexShrink={0} mt={0.5} />
-    <Text>{children}</Text>
-  </HStack>
-);
+export const Warning: FC<{ children: string }> = ({ children }) => {
+  const { warning } = useSettingsColors();
+  return (
+    <HStack fontSize="xs" color={warning} alignItems="flex-start" spacing={1.5}>
+      <WarnIcon flexShrink={0} mt={0.5} color={warning} />
+      <Text>{children}</Text>
+    </HStack>
+  );
+};
 
 // inbound tags as checkboxes; a saved tag that no longer exists stays, with a warning
 export const TagPicker: FC<{
@@ -38,6 +42,7 @@ export const TagPicker: FC<{
   onChange: (value: string[]) => void;
 }> = ({ tags, value, onChange }) => {
   const { t } = useTranslation();
+  const { warning } = useSettingsColors();
   const missing = value.filter((tag) => !tags.includes(tag));
   const toggle = (tag: string, on: boolean) =>
     onChange(on ? [...value, tag] : value.filter((v) => v !== tag));
@@ -47,7 +52,7 @@ export const TagPicker: FC<{
         {[...tags, ...missing].map((tag) => (
           <WrapItem key={tag}>
             <Checkbox size="sm" isChecked={value.includes(tag)} onChange={(e) => toggle(tag, e.target.checked)}>
-              <Text as="span" fontSize="sm" color={missing.includes(tag) ? "yellow.600" : undefined}>
+              <Text as="span" fontSize="sm" color={missing.includes(tag) ? warning : undefined}>
                 {tag}
               </Text>
             </Checkbox>
@@ -70,6 +75,7 @@ type Props = {
 
 export const SettingsAutoEditor: FC<Props> = ({ value, tags, hostCounts, onChange, errorIndex }) => {
   const { t } = useTranslation();
+  const { muted } = useSettingsColors();
   const update = (index: number, group: AutoGroup) => {
     const next = [...value];
     next[index] = group;
@@ -86,7 +92,7 @@ export const SettingsAutoEditor: FC<Props> = ({ value, tags, hostCounts, onChang
   return (
     <VStack align="stretch" spacing={2}>
       {value.length === 0 && (
-        <Text fontSize="sm" color="gray.500">
+        <Text fontSize="sm" color={muted}>
           {t("settings.auto.noProfiles")}
         </Text>
       )}

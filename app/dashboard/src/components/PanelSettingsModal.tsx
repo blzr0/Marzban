@@ -62,6 +62,7 @@ import {
   SettingValue,
 } from "types/Settings";
 import { Icon } from "./Icon";
+import { useSettingsColors } from "./SettingsColors";
 import { SettingsAutoEditor, TagPicker, Warning } from "./SettingsAutoEditor";
 import { SettingsLinksEditor } from "./SettingsLinksEditor";
 
@@ -162,6 +163,7 @@ export const PanelSettingsModal: FC = () => {
   const toast = useToast();
   const { colorMode } = useColorMode();
   const modalSize = useBreakpointValue({ base: "full", md: "4xl" });
+  const colors = useSettingsColors();
 
   const [data, setData] = useState<SettingsResponse | null>(null);
   const [draft, setDraft] = useState<Draft>({});
@@ -569,7 +571,7 @@ export const PanelSettingsModal: FC = () => {
     if (key === "SUB_PROFILE_TITLE_EMOJI") return null;
     if (key === "SUB_PROFILE_TITLE")
       return (
-        <FormHelperText>
+        <FormHelperText color={colors.muted}>
           {t("settings.titlePreview")}{" "}
           <Code fontSize="xs" whiteSpace="pre-wrap">
             {`${draft.SUB_PROFILE_TITLE} ${draft.SUB_PROFILE_TITLE_EMOJI} username`}
@@ -578,13 +580,13 @@ export const PanelSettingsModal: FC = () => {
       );
     if (/^(EXPIRED|DELETED|REVOKED)_SUB_SUPPORT_URL$/.test(key) && draft[key] === "")
       return (
-        <FormHelperText>
+        <FormHelperText color={colors.muted}>
           {t("settings.stubSupportEmpty", { url: String(draft.SUB_SUPPORT_URL) || t("settings.empty") })}
         </FormHelperText>
       );
     const helpKey = setting.type === "titles" || setting.type === "stub_link" ? setting.type : key;
     const help = t(`settings.help.${helpKey}`, { defaultValue: "" });
-    return help ? <FormHelperText>{help}</FormHelperText> : null;
+    return help ? <FormHelperText color={colors.muted}>{help}</FormHelperText> : null;
   };
 
   const renderField = (setting: Setting) => {
@@ -599,7 +601,7 @@ export const PanelSettingsModal: FC = () => {
         borderWidth="1px"
         borderRadius="md"
         p={3}
-        opacity={overriddenByDefault ? 0.6 : 1}
+        opacity={overriddenByDefault ? 0.7 : 1}
       >
         <Flex
           gap={2}
@@ -612,7 +614,7 @@ export const PanelSettingsModal: FC = () => {
             <FormLabel mb={0} fontSize="sm" fontWeight="medium">
               {fieldLabel(setting.key)}
             </FormLabel>
-            <Text fontSize="2xs" color="gray.500" fontFamily="mono" wordBreak="break-all">
+            <Text fontSize="2xs" color={colors.muted} fontFamily="mono" wordBreak="break-all">
               {setting.key}
             </Text>
           </Box>
@@ -650,7 +652,7 @@ export const PanelSettingsModal: FC = () => {
     const settings = (data?.settings || []).filter((s) => s.group === group);
     return (
       <VStack align="stretch" spacing={3}>
-        <Text fontSize="sm" color="gray.500">
+        <Text fontSize="sm" color={colors.muted}>
           {t(`settings.groupHelp.${group}`)}
         </Text>
         {group === "auto_server" && (
@@ -715,7 +717,7 @@ export const PanelSettingsModal: FC = () => {
                 {t("settings.title")}
               </Text>
             </HStack>
-            <Text fontSize="xs" fontWeight="normal" color="gray.500" mt={2}>
+            <Text fontSize="xs" fontWeight="normal" color={colors.muted} mt={2}>
               {t("settings.description")}
             </Text>
           </ModalHeader>
@@ -730,7 +732,7 @@ export const PanelSettingsModal: FC = () => {
                 {/* wraps onto a second line instead of scrolling */}
                 <TabList flexWrap="wrap" gap={1} pb={2}>
                   {TABS.map((tab) => (
-                    <Tab key={tab.id} whiteSpace="nowrap">
+                    <Tab key={tab.id} whiteSpace="nowrap" {...colors.tab}>
                       {t(`settings.tab.${tab.id}`)}
                       <MarkDot mark={groupMark(tab.groups)} />
                     </Tab>
@@ -748,16 +750,18 @@ export const PanelSettingsModal: FC = () => {
           </ModalBody>
           <ModalFooter>
             <HStack w="full" justifyContent="space-between" flexWrap="wrap" gap={2}>
-              <Text fontSize="xs" color="gray.500">
+              <Text fontSize="xs" color={colors.muted}>
                 {dirtyKeys.length > 0 ? t("settings.unsavedCount", { count: dirtyKeys.length }) : ""}
               </Text>
               <HStack>
                 <Button size="sm" variant="outline" onClick={requestClose}>
                   {t("cancel")}
                 </Button>
+                {/* nothing to save: gray rather than a faded blue, so it still reads */}
                 <Button
                   size="sm"
-                  colorScheme="primary"
+                  colorScheme={dirtyKeys.length === 0 && !linksEditing ? "gray" : "primary"}
+                  _disabled={{ opacity: 0.75, cursor: "not-allowed" }}
                   onClick={save}
                   isLoading={saving}
                   isDisabled={dirtyKeys.length === 0 && !linksEditing}
