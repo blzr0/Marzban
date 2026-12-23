@@ -295,6 +295,7 @@ By default the app will be run on `http://localhost:8000/dashboard`. You can con
 | UVICORN_SSL_CERTFILE                     | SSL certificate file to have application on https                                                                        |
 | UVICORN_SSL_KEYFILE                      | SSL key file to have application on https                                                                                |
 | UVICORN_SSL_CA_TYPE                      | Type of authority SSL certificate. Use `private` for testing self-signed CA (default: `public`)                          |
+| DASHBOARD_TITLE                          | Name in the browser tab and of the installed web app (default: `Marzban`)                                                 |
 | XRAY_JSON                                | Path of Xray's json config file (default: `xray_config.json`)                                                            |
 | XRAY_EXECUTABLE_PATH                     | Path of Xray binary (default: `/usr/local/bin/xray`)                                                                     |
 | XRAY_ASSETS_PATH                         | Path of Xray assets (default: `/usr/local/share/xray`)                                                                   |
@@ -366,6 +367,8 @@ By default the app will be run on `http://localhost:8000/dashboard`. You can con
 | AUTO_SERVER_ALL_REMARK                   | Name of an extra AUTO profile built from all servers; empty means it isn't built                                          |
 | AUTO_SERVER_EXCLUDE_PROTOCOLS            | Comma-separated outbound protocols left out of the all-servers profile, e.g. `hysteria`                                   |
 | AUTO_SERVER_PROBE_INTERVAL               | How often the client pings each server of an AUTO profile (default: `1m`)                                                 |
+
+> Sudo admins can change `DASHBOARD_TITLE`, `SUB_PROFILE_TITLE`, `SUB_PROFILE_TITLE_EMOJI`, `SUB_SUPPORT_URL`, `SUB_UPDATE_INTERVAL`, `SUB_ANNOUNCE`, the `EXPIRED_SUB_*`, `DELETED_SUB_*` and `REVOKED_SUB_*` stubs, `USE_CUSTOM_JSON_*` and `XHTTP_MODE_IOS` in the dashboard (menu → Settings). A value saved there takes priority over `.env` and applies at once; **Reset** goes back to the `.env` value.
 
 > `EXTRA_SUB_LINKS` and every `*_SUB_LINK`/`*_SUB_TITLES` value must be wrapped in quotes in `.env`, e.g. `EXTRA_SUB_LINKS="vless://...#remark|vless://...#remark"`: a bare `#` starts a `.env` comment and truncates the rest of the line, and share links routinely contain `#remark` and `&param=value`.
 >

@@ -300,6 +300,7 @@ server {
 | UVICORN_SSL_CERTFILE                     | Адрес файла сертификата SSL                                                                                                    |
 | UVICORN_SSL_KEYFILE                      | Адрес файла ключа SSL                                                                                                          |
 | UVICORN_SSL_CA_TYPE                      | Тип центра сертификации ключа SSL. Используйте `private` для тестирования самоподписанных CA (по умолчанию: `public`)          |
+| DASHBOARD_TITLE                          | Название во вкладке браузера и у установленного веб-приложения (по умолчанию: `Marzban`)                                |
 | XRAY_JSON                                | Адрес файла JSON конфигурации Xray. (по умолчанию: `xray_config.json`)                                                         |
 | XRAY_EXECUTABLE_PATH                     | Путь к бинарникам Xray  (по умолчанию: `/usr/local/bin/xray`)                                                                  |
 | XRAY_ASSETS_PATH                         | Путь к папке с рессурсными файлами для Xray (файлы geoip.dat и geosite.dat) (по умолчанию: `/usr/local/share/xray`)            |
@@ -371,6 +372,8 @@ server {
 | AUTO_SERVER_ALL_REMARK                   | Имя дополнительного AUTO-профиля из всех серверов; пусто — такой профиль не строится                                          |
 | AUTO_SERVER_EXCLUDE_PROTOCOLS            | Протоколы outbound'ов через запятую, которые не попадают в профиль из всех серверов, например `hysteria`                      |
 | AUTO_SERVER_PROBE_INTERVAL               | Как часто клиент пингует каждый сервер AUTO-профиля (по умолчанию: `1m`)                                                      |
+
+> Sudo-админы могут менять `DASHBOARD_TITLE`, `SUB_PROFILE_TITLE`, `SUB_PROFILE_TITLE_EMOJI`, `SUB_SUPPORT_URL`, `SUB_UPDATE_INTERVAL`, `SUB_ANNOUNCE`, заглушки `EXPIRED_SUB_*`, `DELETED_SUB_*` и `REVOKED_SUB_*`, `USE_CUSTOM_JSON_*` и `XHTTP_MODE_IOS` в панели (меню → Настройки). Сохранённое там значение важнее `.env` и применяется сразу; **Сбросить** возвращает значение из `.env`.
 
 > `EXTRA_SUB_LINKS` и любое значение `*_SUB_LINK`/`*_SUB_TITLES` обязательно нужно оборачивать в кавычки в `.env`, например `EXTRA_SUB_LINKS="vless://...#remark|vless://...#remark"`: символ `#` без кавычек начинает комментарий в `.env` и обрезает остаток строки, а ссылки на конфиги регулярно содержат `#remark` и `&param=value`.
 >

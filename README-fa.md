@@ -269,6 +269,7 @@ server {
 |                                                                                                                اجرای مرزبان بر روی یک Unix domain socket |                                                     UVICORN_UDS                                                      |
 |                                                                                                               آدرس گواهی SSL به جهت ایمن کردن پنل مرزبان |                                                 UVICORN_SSL_CERTFILE                                                 |
 |                                                                                                                                      آدرس کلید گواهی SSL |                                                 UVICORN_SSL_KEYFILE                                                  |
+| نام در زبانه مرورگر و نام وب‌اپلیکیشن نصب‌شده (پیش‌فرض: `Marzban`) | DASHBOARD_TITLE |
 |                                                          نوع گواهینامه مرجع SSL. از «خصوصی» برای آزمایش CA با امضای خود استفاده کنید (پیش‌فرض: `public`) |                                                 UVICORN_SSL_CA_TYPE                                                  |
 |                                                                                                 مسیر فایل json تنظیمات xray (پیشفرض: `xray_config.json`) |                                                      XRAY_JSON                                                       |
 |                                                                                                         مسیر باینری xray (پیشفرض: `/usr/local/bin/xray`) |                                                 XRAY_EXECUTABLE_PATH                                                 |
@@ -336,6 +337,8 @@ server {
 |                                             افزودن لینک‌های اضافی به انتهای اشتراک با فرمت v2ray برای کاربران فعال (پیش‌فرض: `False`) | EXTRA_SUB_ENABLED |
 |                                                           لینک‌های جدا شده با `\|`، که به انتهای اشتراک کاربران فعال افزوده می‌شوند | EXTRA_SUB_LINKS |
 |                                             تگ‌های inbound جدا شده با کاما که کاربر باید حداقل یکی از آن‌ها را داشته باشد تا `EXTRA_SUB_LINKS` دریافت کند؛ خالی یعنی همه کاربران فعال دریافت می‌کنند | EXTRA_SUB_REQUIRED_INBOUND |
+
+> ادمین‌های sudo می‌توانند `DASHBOARD_TITLE`، `SUB_PROFILE_TITLE`، `SUB_PROFILE_TITLE_EMOJI`، `SUB_SUPPORT_URL`، `SUB_UPDATE_INTERVAL`، `SUB_ANNOUNCE`، جایگزین‌های `EXPIRED_SUB_*`، `DELETED_SUB_*` و `REVOKED_SUB_*`، `USE_CUSTOM_JSON_*` و `XHTTP_MODE_IOS` را در پنل (منو ← تنظیمات) تغییر دهند. مقدار ذخیره‌شده در آنجا بر `.env` اولویت دارد و بلافاصله اعمال می‌شود؛ **بازنشانی** به مقدار `.env` برمی‌گردد.
 
 > مقدار `EXTRA_SUB_LINKS` و هر مقدار `*_SUB_LINK`/`*_SUB_TITLES` باید در `.env` داخل گیومه قرار بگیرد، مثلاً `EXTRA_SUB_LINKS="vless://...#remark|vless://...#remark"`: کاراکتر `#` بدون گیومه در `.env` شروع یک کامنت است و باقی خط را قطع می‌کند، و لینک‌های اشتراک معمولاً شامل `#remark` و `&param=value` هستند.
 >

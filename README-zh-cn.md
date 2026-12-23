@@ -285,6 +285,7 @@ server {
 | UVICORN_UDS                              | 将应用程序绑定到一个 UNIX 域套接字                                                                                                    |
 | UVICORN_SSL_CERTFILE                     | SSL 证书文件路径                                                                                                              |
 | UVICORN_SSL_KEYFILE                      | SSL 密钥文件路径                                                                                                              |
+| DASHBOARD_TITLE                          | 浏览器标签页和已安装网页应用的名称（默认：`Marzban`）                                                                   |
 | UVICORN_SSL_CA_TYPE                      | 授权 SSL 证书的类型。使用“private”来测试自签名 CA（默认值：`public`）                                                                          |
 | XRAY_JSON                                | Xray 的 json 配置文件路径（默认: `xray_config.json`）                                                                              |
 | XRAY_EXECUTABLE_PATH                     | Xray 的执行程序路径: `/usr/local/bin/xray`）                                                                                    |
@@ -351,6 +352,8 @@ server {
 | EXTRA_SUB_ENABLED                        | 为活跃用户在 v2ray 格式订阅末尾追加额外链接（默认：`False`）                                                                 |
 | EXTRA_SUB_LINKS                          | 以 `\|` 分隔的链接，追加到活跃用户订阅末尾                                                                     |
 | EXTRA_SUB_REQUIRED_INBOUND               | 以逗号分隔的入站标记，用户需拥有其中至少一个才能获得 `EXTRA_SUB_LINKS`；留空表示所有活跃用户都可获得                                |
+
+> sudo 管理员可以在面板中（菜单 → 设置）修改 `DASHBOARD_TITLE`、`SUB_PROFILE_TITLE`、`SUB_PROFILE_TITLE_EMOJI`、`SUB_SUPPORT_URL`、`SUB_UPDATE_INTERVAL`、`SUB_ANNOUNCE`、`EXPIRED_SUB_*`、`DELETED_SUB_*` 和 `REVOKED_SUB_*` 占位订阅、`USE_CUSTOM_JSON_*` 以及 `XHTTP_MODE_IOS`。在那里保存的值优先于 `.env` 并立即生效；**重置** 会恢复 `.env` 中的值。
 
 > `EXTRA_SUB_LINKS` 以及所有 `*_SUB_LINK`/`*_SUB_TITLES` 的值在 `.env` 中都必须用引号包裹，例如 `EXTRA_SUB_LINKS="vless://...#remark|vless://...#remark"`：不加引号的 `#` 会在 `.env` 中开始一行注释并截断该行其余内容，而分享链接通常包含 `#remark` 和 `&param=value`。
 >
