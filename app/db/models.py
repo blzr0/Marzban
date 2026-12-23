@@ -401,3 +401,13 @@ class SubscriptionLog(Base):
     count = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class Setting(Base):
+    """Panel settings changed in the dashboard; a key without a row falls back
+    to .env, then to the default in config.py. `value` is JSON."""
+    __tablename__ = "settings"
+
+    key = Column(String(64), primary_key=True)
+    value = Column(Text, nullable=False)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
