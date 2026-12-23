@@ -127,8 +127,9 @@ export const Header: FC<HeaderProps> = ({ actions }) => {
       <Text as="h1" fontWeight="semibold" fontSize="2xl">
         {t("users")}
       </Text>
+      {/* below modals (z-index 1400), so it never covers their close button */}
       {showDonationNotif && (
-        <NotificationCircle top="0" right="0" zIndex={9999} />
+        <NotificationCircle top="0" right="0" zIndex="docked" />
       )}
       <Box overflow="auto" css={{ direction: "rtl" }}>
         <HStack alignItems="center">

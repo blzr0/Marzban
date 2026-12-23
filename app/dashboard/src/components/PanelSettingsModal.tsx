@@ -5,7 +5,9 @@ import {
   Badge,
   Box,
   Button,
+  ButtonGroup,
   chakra,
+  Checkbox,
   Code,
   Flex,
   FormControl,
@@ -21,8 +23,11 @@ import {
   ModalFooter,
   ModalHeader,
   ModalOverlay,
+  Radio,
+  RadioGroup,
   Select,
   Spinner,
+  Stack,
   Switch,
   Tab,
   TabList,
@@ -36,17 +41,29 @@ import {
   useColorMode,
   useToast,
   VStack,
+  Wrap,
+  WrapItem,
 } from "@chakra-ui/react";
 import {
   AdjustmentsHorizontalIcon,
   ArrowUturnLeftIcon,
 } from "@heroicons/react/24/outline";
-import { useDashboard } from "contexts/DashboardContext";
+import { fetchInbounds, useDashboard } from "contexts/DashboardContext";
 import { FC, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
-import { Setting, SettingsResponse, SettingValue } from "types/Settings";
+import {
+  AutoGroup,
+  ExtraLink,
+  LinkInfo,
+  Setting,
+  SettingErrorDetail,
+  SettingsResponse,
+  SettingValue,
+} from "types/Settings";
 import { Icon } from "./Icon";
+import { SettingsAutoEditor, TagPicker, Warning } from "./SettingsAutoEditor";
+import { SettingsLinksEditor } from "./SettingsLinksEditor";
 
 const SettingsIcon = chakra(AdjustmentsHorizontalIcon, {
   baseStyle: {
@@ -61,24 +78,34 @@ const ResetIcon = chakra(ArrowUturnLeftIcon, {
   },
 });
 
-const GROUPS = [
-  "panel",
-  "subscription",
-  "expired_sub",
-  "deleted_sub",
-  "revoked_sub",
-  "client_formats",
+// tab -> the registry groups it shows; the stub tab switches between its three
+const TABS: { id: string; groups: string[] }[] = [
+  { id: "panel", groups: ["panel"] },
+  { id: "subscription", groups: ["subscription"] },
+  { id: "stubs", groups: ["expired_sub", "deleted_sub", "revoked_sub"] },
+  { id: "client_formats", groups: ["client_formats"] },
+  { id: "extra_sub", groups: ["extra_sub"] },
+  { id: "auto_server", groups: ["auto_server"] },
 ];
+const STUB_GROUPS = TABS[2].groups;
 
 const SOURCE_COLORS = { ui: "blue", env: "green", default: "gray" };
+const LIST_TYPES = ["links", "tags", "auto_groups", "protocols"];
+const DURATION_RE = /^[1-9]\d*[smh]$/;
 
-// what the inputs hold: titles one per line, everything else as is
-type FormValue = string | boolean;
+// what the inputs hold: titles one per line, lists as their API structure
+type FormValue = any;
 type Draft = Record<string, FormValue>;
-type Errors = Record<string, string>;
+type Errors = Record<string, SettingErrorDetail>;
+type Mark = "error" | "warning" | "dirty" | null;
 
-const toForm = (setting: Setting, value: SettingValue = setting.value): FormValue =>
-  Array.isArray(value) ? value.join("\n") : value;
+const MARK_COLORS = { error: "red.400", warning: "yellow.400", dirty: "orange.300" };
+
+const toForm = (setting: Setting, value: SettingValue = setting.value): FormValue => {
+  if (setting.type === "titles") return (value as string[]).join("\n");
+  if (LIST_TYPES.includes(setting.type)) return JSON.parse(JSON.stringify(value));
+  return value;
+};
 
 const fromForm = (setting: Setting, value: FormValue): SettingValue => {
   if (setting.type === "titles")
@@ -90,6 +117,9 @@ const fromForm = (setting: Setting, value: FormValue): SettingValue => {
     const text = String(value).trim();
     return /^\d+$/.test(text) ? text : String(value);
   }
+  if (setting.type === "auto_groups")
+    return (value as AutoGroup[]).map((g) => ({ name: g.name.trim(), tags: g.tags }));
+  if (setting.type === "duration") return String(value).trim();
   return value;
 };
 
@@ -111,6 +141,9 @@ const toPayload = (setting: Setting, value: FormValue) => {
 const draftFrom = (settings: Setting[]): Draft =>
   Object.fromEntries(settings.map((s) => [s.key, toForm(s)]));
 
+const linkInfoFrom = (settings: Setting[]): Record<string, LinkInfo> =>
+  Object.assign({}, ...settings.map((s) => s.meta?.links || {}));
+
 // the server writes the title into the page; read it back from there so the
 // tab matches what a reload would show, including a hand-edited page
 const refreshDocumentTitle = () =>
@@ -124,7 +157,7 @@ const refreshDocumentTitle = () =>
     .catch(() => {});
 
 export const PanelSettingsModal: FC = () => {
-  const { isEditingSettings, onEditingSettings } = useDashboard();
+  const { isEditingSettings, onEditingSettings, inbounds } = useDashboard();
   const { t } = useTranslation();
   const toast = useToast();
   const { colorMode } = useColorMode();
@@ -137,7 +170,13 @@ export const PanelSettingsModal: FC = () => {
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState<string | null>(null);
   const [tabIndex, setTabIndex] = useState(0);
+  const [stubGroup, setStubGroup] = useState(STUB_GROUPS[0]);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [linkInfo, setLinkInfo] = useState<Record<string, LinkInfo>>({});
+  const [linksEditing, setLinksEditing] = useState(false);
+  // "selected" with no tag ticked yet is a state of its own, not "everyone"
+  const [recipientsMode, setRecipientsMode] = useState<"all" | "selected">("all");
+  const [hostCounts, setHostCounts] = useState<Record<string, number> | null>(null);
 
   const byKey = useMemo(
     () => Object.fromEntries((data?.settings || []).map((s) => [s.key, s])),
@@ -147,10 +186,20 @@ export const PanelSettingsModal: FC = () => {
     () => (data?.settings || []).filter((s) => isFieldDirty(s, draft)).map((s) => s.key),
     [data, draft]
   );
-  const warnings = useMemo(
+  const stubWarnings = useMemo(
     () => Object.fromEntries((data?.warnings || []).map((w) => [w.group, w.missing])),
     [data]
   );
+  const inboundTags = useMemo(
+    () => Array.from(inbounds.values()).flat().map((inbound) => inbound.tag),
+    [inbounds]
+  );
+
+  const resetLocalState = (res: SettingsResponse) => {
+    const required = res.settings.find((s) => s.key === "EXTRA_SUB_REQUIRED_INBOUND");
+    setRecipientsMode(required && (required.value as string[]).length ? "selected" : "all");
+    setLinkInfo((prev) => ({ ...prev, ...linkInfoFrom(res.settings) }));
+  };
 
   const load = () => {
     setLoading(true);
@@ -159,17 +208,32 @@ export const PanelSettingsModal: FC = () => {
         setData(res);
         setDraft(draftFrom(res.settings));
         setErrors({});
+        setLinkInfo({});
+        resetLocalState(res);
       })
       .catch(() =>
         toast({ title: t("settings.loadError"), status: "error", isClosable: true, position: "top", duration: 3000 })
       )
       .finally(() => setLoading(false));
+    // active hosts per inbound tell how many servers an AUTO profile gets
+    fetch<Record<string, { is_disabled?: boolean | null }[]>>("/hosts")
+      .then((hosts) =>
+        setHostCounts(
+          Object.fromEntries(
+            Object.entries(hosts).map(([tag, list]) => [tag, list.filter((h) => !h.is_disabled).length])
+          )
+        )
+      )
+      .catch(() => setHostCounts(null));
+    if (inbounds.size === 0) fetchInbounds();
   };
 
   useEffect(() => {
     if (isEditingSettings) {
       setTabIndex(0);
+      setStubGroup(STUB_GROUPS[0]);
       setConfirmClose(false);
+      setHostCounts(null);
       load();
     }
   }, [isEditingSettings]);
@@ -190,20 +254,27 @@ export const PanelSettingsModal: FC = () => {
     onEditingSettings(false);
   };
   const requestClose = () => {
-    if (dirtyKeys.length > 0) setConfirmClose(true);
+    if (dirtyKeys.length > 0 || linksEditing) setConfirmClose(true);
     else close();
   };
 
+  const clearError = (key: string) =>
+    setErrors((e) => {
+      const { [key]: _, ...rest } = e;
+      return rest;
+    });
+
   const setField = (key: string, value: FormValue) => {
     setDraft((d) => ({ ...d, [key]: value }));
-    if (errors[key])
-      setErrors((e) => {
-        const { [key]: _, ...rest } = e;
-        return rest;
-      });
+    if (errors[key]) clearError(key);
   };
 
   const fieldLabel = (key: string) => t(`settings.field.${key}`);
+
+  const errorText = (detail: SettingErrorDetail | string) =>
+    typeof detail === "string"
+      ? detail
+      : t(`settings.error.${detail.code}`, { ...(detail.params || {}), defaultValue: detail.message || detail.code });
 
   // obvious mistakes are caught before the request; the server checks everything again
   const localErrors = (): Errors => {
@@ -212,27 +283,48 @@ export const PanelSettingsModal: FC = () => {
       const setting = byKey[key];
       const value = draft[key];
       if (setting.type === "titles" && String(value).split("\n").some((line) => line.includes("|")))
-        found[key] = t("settings.error.pipe");
+        found[key] = { code: "pipe" };
       if (setting.type === "interval" && !/^\s*[1-9]\d*\s*$/.test(String(value)))
-        found[key] = t("settings.error.interval");
-      if (key === "DASHBOARD_TITLE" && !String(value).trim())
-        found[key] = t("settings.error.required");
+        found[key] = { code: "interval" };
+      if (setting.type === "duration" && !DURATION_RE.test(String(value).trim()))
+        found[key] = { code: "duration" };
+      if (key === "DASHBOARD_TITLE" && !String(value).trim()) found[key] = { code: "required" };
     }
+    if (linksEditing) found.EXTRA_SUB_LINKS = { code: "link_editing" };
+    if (recipientsMode === "selected" && (draft.EXTRA_SUB_REQUIRED_INBOUND || []).length === 0)
+      found.EXTRA_SUB_REQUIRED_INBOUND = { code: "recipients_empty" };
+    const groups: AutoGroup[] = draft.AUTO_SERVER_GROUPS || [];
+    const names = groups.map((g) => g.name.trim());
+    groups.forEach((group, i) => {
+      if (found.AUTO_SERVER_GROUPS) return;
+      if (!names[i]) found.AUTO_SERVER_GROUPS = { code: "group_name_empty", params: { index: i + 1 } };
+      else if (names.indexOf(names[i]) !== i)
+        found.AUTO_SERVER_GROUPS = { code: "group_name_taken", params: { name: names[i] } };
+      else if (group.tags.length === 0)
+        found.AUTO_SERVER_GROUPS = { code: "group_no_tags", params: { index: i + 1 } };
+    });
+    const allRemark = String(draft.AUTO_SERVER_ALL_REMARK || "").trim();
+    if (allRemark && names.includes(allRemark))
+      found.AUTO_SERVER_ALL_REMARK = { code: "auto_name_taken", params: { name: allRemark } };
     return found;
   };
 
+  const tabOfKey = (key: string) => TABS.findIndex((tab) => tab.groups.includes(byKey[key]?.group));
+
   const showErrors = (found: Errors) => {
     setErrors(found);
-    const firstGroup = GROUPS.findIndex((g) =>
-      Object.keys(found).some((key) => byKey[key]?.group === g)
-    );
-    if (firstGroup >= 0) setTabIndex(firstGroup);
+    const first = Object.keys(found)[0];
+    if (first && byKey[first]) {
+      setTabIndex(tabOfKey(first));
+      if (STUB_GROUPS.includes(byKey[first].group)) setStubGroup(byKey[first].group);
+    }
     toast({ title: t("settings.fixErrors"), status: "error", isClosable: true, position: "top", duration: 3000 });
   };
 
   const afterChange = (res: SettingsResponse, keys: string[], keepDraft: Draft) => {
     setData(res);
     setDraft({ ...draftFrom(res.settings), ...keepDraft });
+    resetLocalState(res);
     if (keys.includes("DASHBOARD_TITLE")) refreshDocumentTitle();
   };
 
@@ -264,7 +356,7 @@ export const PanelSettingsModal: FC = () => {
           dirtyKeys.filter((k) => k !== key).map((k) => [k, draft[k]])
         );
         afterChange(res, [key], keep);
-        setErrors(({ [key]: _, ...rest }) => rest);
+        clearError(key);
       })
       .catch((e) => {
         const detail = e?.response?._data?.detail;
@@ -276,12 +368,57 @@ export const PanelSettingsModal: FC = () => {
 
   const displayValue = (setting: Setting, value: SettingValue) => {
     if (typeof value === "boolean") return value ? t("settings.on") : t("settings.off");
-    if (Array.isArray(value)) return value.length ? value.join(" | ") : t("settings.empty");
+    if (Array.isArray(value)) {
+      if (!value.length) return t("settings.empty");
+      if (setting.type === "links") return t("settings.links.count", { count: value.length });
+      if (setting.type === "auto_groups") return (value as AutoGroup[]).map((g) => g.name).join(", ");
+      return (value as string[]).join(setting.type === "titles" ? " | " : ", ");
+    }
     return value === "" ? t("settings.empty") : value;
   };
 
+  // warnings that don't block a save, per registry group
+  const groupWarnings = (group: string): string[] => {
+    const found: string[] = [];
+    if (stubWarnings[group])
+      found.push(t("settings.stubIncomplete", { fields: stubWarnings[group].map(fieldLabel).join(", ") }));
+    if (group === "extra_sub" && draft.EXTRA_SUB_LINKS) {
+      if ((draft.EXTRA_SUB_LINKS as ExtraLink[]).some((l) => linkInfo[l.link] && !linkInfo[l.link].valid))
+        found.push(t("settings.links.invalidEnvNote"));
+      if (inboundTags.length && (draft.EXTRA_SUB_REQUIRED_INBOUND || []).some((tag: string) => !inboundTags.includes(tag)))
+        found.push(t("settings.tagMissingShort"));
+    }
+    if (group === "auto_server" && draft.AUTO_SERVER_GROUPS) {
+      const groups: AutoGroup[] = draft.AUTO_SERVER_GROUPS;
+      if (inboundTags.length && groups.some((g) => g.tags.some((tag) => !inboundTags.includes(tag))))
+        found.push(t("settings.tagMissingShort"));
+      if (hostCounts && groups.some((g) => g.tags.length && g.tags.reduce((n, tag) => n + (hostCounts[tag] || 0), 0) < 2))
+        found.push(t("settings.auto.tooFewServersShort"));
+    }
+    return found;
+  };
+
+  const groupMark = (groups: string[]): Mark => {
+    const keys = (data?.settings || []).filter((s) => groups.includes(s.group)).map((s) => s.key);
+    if (keys.some((key) => errors[key])) return "error";
+    if (groups.some((g) => groupWarnings(g).length)) return "warning";
+    if (keys.some((key) => dirtyKeys.includes(key))) return "dirty";
+    return null;
+  };
+
+  const MarkDot: FC<{ mark: Mark }> = ({ mark }) =>
+    mark ? (
+      <Box as="span" ml={1.5} w={2} h={2} rounded="full" display="inline-block" flexShrink={0}
+        bg={MARK_COLORS[mark]} title={t(`settings.mark.${mark}`)} />
+    ) : null;
+
   const optionStyle = {
     option: { backgroundColor: colorMode === "dark" ? "#222C3B" : "white" },
+  };
+
+  const errorIndex = (key: string) => {
+    const index = errors[key]?.params?.index;
+    return typeof index === "number" ? index : undefined;
   };
 
   const renderInput = (setting: Setting) => {
@@ -329,18 +466,90 @@ export const PanelSettingsModal: FC = () => {
           />
         );
       case "interval":
+      case "duration":
         return (
           <Input
             {...common}
             maxW="140px"
-            type="number"
-            min={1}
-            step={1}
-            inputMode="numeric"
+            type={setting.type === "interval" ? "number" : "text"}
+            min={setting.type === "interval" ? 1 : undefined}
+            inputMode={setting.type === "interval" ? "numeric" : undefined}
+            placeholder={setting.type === "duration" ? "1m" : undefined}
             value={String(value)}
             onChange={(e) => setField(setting.key, e.target.value)}
           />
         );
+      case "links":
+        return (
+          <SettingsLinksEditor
+            value={value}
+            info={linkInfo}
+            onChange={(next) => setField(setting.key, next)}
+            onInfo={(link, info) => setLinkInfo((prev) => ({ ...prev, [link]: info }))}
+            onEditingChange={(editing) => {
+              setLinksEditing(editing);
+              if (!editing && errors[setting.key]?.code === "link_editing") clearError(setting.key);
+            }}
+            errorIndex={errorIndex(setting.key)}
+          />
+        );
+      case "tags":
+        return (
+          <VStack align="stretch" spacing={2}>
+            <RadioGroup
+              size="sm"
+              value={recipientsMode}
+              onChange={(mode: "all" | "selected") => {
+                setRecipientsMode(mode);
+                if (mode === "all") setField(setting.key, []);
+                else clearError(setting.key);
+              }}
+            >
+              <Stack direction={{ base: "column", md: "row" }} spacing={{ base: 1, md: 4 }}>
+                <Radio value="all">{t("settings.recipients.all")}</Radio>
+                <Radio value="selected">{t("settings.recipients.selected")}</Radio>
+              </Stack>
+            </RadioGroup>
+            {recipientsMode === "selected" && (
+              <Box pl={{ base: 0, md: 6 }}>
+                <TagPicker tags={inboundTags} value={value} onChange={(next) => setField(setting.key, next)} />
+              </Box>
+            )}
+          </VStack>
+        );
+      case "auto_groups":
+        return (
+          <SettingsAutoEditor
+            value={value}
+            tags={inboundTags}
+            hostCounts={hostCounts}
+            onChange={(next) => setField(setting.key, next)}
+            errorIndex={errorIndex(setting.key)}
+          />
+        );
+      case "protocols": {
+        const options = [...(setting.choices || []), ...(value as string[]).filter((p) => !(setting.choices || []).includes(p))];
+        return (
+          <Wrap spacing={3}>
+            {options.map((protocol) => (
+              <WrapItem key={protocol}>
+                <Checkbox
+                  size="sm"
+                  isChecked={value.includes(protocol)}
+                  onChange={(e) =>
+                    setField(
+                      setting.key,
+                      e.target.checked ? [...value, protocol] : value.filter((p: string) => p !== protocol)
+                    )
+                  }
+                >
+                  {protocol}
+                </Checkbox>
+              </WrapItem>
+            ))}
+          </Wrap>
+        );
+      }
       default:
         return (
           <Input
@@ -357,8 +566,8 @@ export const PanelSettingsModal: FC = () => {
 
   const fieldHint = (setting: Setting) => {
     const key = setting.key;
-    if (key === "SUB_PROFILE_TITLE" || key === "SUB_PROFILE_TITLE_EMOJI") {
-      if (key === "SUB_PROFILE_TITLE_EMOJI") return null;
+    if (key === "SUB_PROFILE_TITLE_EMOJI") return null;
+    if (key === "SUB_PROFILE_TITLE")
       return (
         <FormHelperText>
           {t("settings.titlePreview")}{" "}
@@ -367,7 +576,6 @@ export const PanelSettingsModal: FC = () => {
           </Code>
         </FormHelperText>
       );
-    }
     if (/^(EXPIRED|DELETED|REVOKED)_SUB_SUPPORT_URL$/.test(key) && draft[key] === "")
       return (
         <FormHelperText>
@@ -433,27 +641,30 @@ export const PanelSettingsModal: FC = () => {
         </Flex>
         {!inline && renderInput(setting)}
         {fieldHint(setting)}
-        <FormErrorMessage>{errors[setting.key]}</FormErrorMessage>
+        {errors[setting.key] && <FormErrorMessage>{errorText(errors[setting.key])}</FormErrorMessage>}
       </FormControl>
     );
   };
 
   const renderGroup = (group: string) => {
     const settings = (data?.settings || []).filter((s) => s.group === group);
-    const missing = warnings[group];
     return (
       <VStack align="stretch" spacing={3}>
         <Text fontSize="sm" color="gray.500">
           {t(`settings.groupHelp.${group}`)}
         </Text>
-        {missing && (
-          <Alert status="warning" borderRadius="md" fontSize="sm">
+        {group === "auto_server" && (
+          <Alert status="info" borderRadius="md" fontSize="sm">
             <AlertIcon />
-            <AlertDescription>
-              {t("settings.stubIncomplete", { fields: missing.map(fieldLabel).join(", ") })}
-            </AlertDescription>
+            <AlertDescription>{t("settings.auto.jsonOnly")}</AlertDescription>
           </Alert>
         )}
+        {groupWarnings(group).map((warning) => (
+          <Alert key={warning} status="warning" borderRadius="md" fontSize="sm">
+            <AlertIcon />
+            <AlertDescription>{warning}</AlertDescription>
+          </Alert>
+        ))}
         {group === "client_formats" && draft.USE_CUSTOM_JSON_DEFAULT === true && (
           <Alert status="info" borderRadius="md" fontSize="sm">
             <AlertIcon />
@@ -465,9 +676,24 @@ export const PanelSettingsModal: FC = () => {
     );
   };
 
-  const groupHasErrors = (group: string) =>
-    Object.keys(errors).some((key) => byKey[key]?.group === group);
-  const groupIsDirty = (group: string) => dirtyKeys.some((key) => byKey[key]?.group === group);
+  const renderStubs = () => (
+    <VStack align="stretch" spacing={3}>
+      <ButtonGroup size="sm" isAttached variant="outline" flexWrap="wrap" alignSelf="flex-start">
+        {STUB_GROUPS.map((group) => (
+          <Button
+            key={group}
+            onClick={() => setStubGroup(group)}
+            colorScheme={stubGroup === group ? "primary" : "gray"}
+            variant={stubGroup === group ? "solid" : "outline"}
+          >
+            {t(`settings.stub.${group}`)}
+            <MarkDot mark={groupMark([group])} />
+          </Button>
+        ))}
+      </ButtonGroup>
+      {renderGroup(stubGroup)}
+    </VStack>
+  );
 
   return (
     <>
@@ -480,7 +706,7 @@ export const PanelSettingsModal: FC = () => {
       >
         <ModalOverlay bg="blackAlpha.300" backdropFilter="blur(10px)" />
         <ModalContent mx={{ base: 0, md: 3 }}>
-          <ModalHeader pt={6}>
+          <ModalHeader pt={6} pr={12}>
             <HStack gap={2}>
               <Icon color="primary">
                 <SettingsIcon color="white" />
@@ -501,28 +727,19 @@ export const PanelSettingsModal: FC = () => {
               </Flex>
             ) : (
               <Tabs index={tabIndex} onChange={setTabIndex} size="sm" variant="soft-rounded" colorScheme="primary">
-                <TabList overflowX="auto" overflowY="hidden" pb={2} gap={1}>
-                  {GROUPS.map((group) => (
-                    <Tab key={group} whiteSpace="nowrap" flexShrink={0} position="relative">
-                      {t(`settings.group.${group}`)}
-                      {(warnings[group] || groupHasErrors(group) || groupIsDirty(group)) && (
-                        <Box
-                          as="span"
-                          ml={1.5}
-                          w={2}
-                          h={2}
-                          rounded="full"
-                          display="inline-block"
-                          bg={groupHasErrors(group) ? "red.400" : warnings[group] ? "yellow.400" : "orange.300"}
-                        />
-                      )}
+                {/* wraps onto a second line instead of scrolling */}
+                <TabList flexWrap="wrap" gap={1} pb={2}>
+                  {TABS.map((tab) => (
+                    <Tab key={tab.id} whiteSpace="nowrap">
+                      {t(`settings.tab.${tab.id}`)}
+                      <MarkDot mark={groupMark(tab.groups)} />
                     </Tab>
                   ))}
                 </TabList>
                 <TabPanels>
-                  {GROUPS.map((group) => (
-                    <TabPanel key={group} px={0}>
-                      {renderGroup(group)}
+                  {TABS.map((tab) => (
+                    <TabPanel key={tab.id} px={0}>
+                      {tab.id === "stubs" ? renderStubs() : renderGroup(tab.groups[0])}
                     </TabPanel>
                   ))}
                 </TabPanels>
@@ -543,7 +760,7 @@ export const PanelSettingsModal: FC = () => {
                   colorScheme="primary"
                   onClick={save}
                   isLoading={saving}
-                  isDisabled={dirtyKeys.length === 0}
+                  isDisabled={dirtyKeys.length === 0 && !linksEditing}
                 >
                   {t("settings.save")}
                 </Button>
@@ -558,7 +775,7 @@ export const PanelSettingsModal: FC = () => {
         <ModalContent mx="3">
           <ModalHeader fontSize="md">{t("settings.discardTitle")}</ModalHeader>
           <ModalBody>
-            <Text fontSize="sm">{t("settings.discardPrompt", { count: dirtyKeys.length })}</Text>
+            <Text fontSize="sm">{t("settings.discardPrompt", { count: Math.max(dirtyKeys.length, 1) })}</Text>
           </ModalBody>
           <ModalFooter>
             <HStack>
