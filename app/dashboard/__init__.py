@@ -1,10 +1,15 @@
 import atexit
+import html
 import os
+import re
 import subprocess
 from pathlib import Path
+from typing import Optional
 
 from app import app
+from app.settings import env_source, overrides, settings
 from config import DEBUG, VITE_BASE_API, DASHBOARD_PATH
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 base_dir = Path(__file__).parent
@@ -20,6 +25,56 @@ class CachedStaticFiles(StaticFiles):
         response = await super().get_response(path, scope)
         if response.status_code in (200, 304) and not path.startswith("locales"):
             response.headers["Cache-Control"] = "public, max-age=86400"
+        return response
+
+
+TITLE_PAGES = ("index.html", "404.html")
+_TITLE_TAG = re.compile(r"(<title>).*?(</title>)", re.S | re.I)
+_TITLE_META = re.compile(
+    r"""<meta\b[^>]*\bname=["'](?:apple-mobile-web-app-title|application-name)["'][^>]*>""", re.I)
+_CONTENT_ATTR = re.compile(r"""(\bcontent=)(["']).*?\2""", re.S | re.I)
+
+
+def dashboard_title() -> Optional[str]:
+    """DASHBOARD_TITLE when the dashboard or .env sets it, else None: the
+    page then keeps whatever its file says (it may have been edited by hand)."""
+    if "DASHBOARD_TITLE" in overrides() or env_source("DASHBOARD_TITLE") == "env":
+        return settings.DASHBOARD_TITLE
+    return None
+
+
+def put_title(page: str, title: str) -> str:
+    """Write `title` into <title> and the two app-name metas, whatever text they hold now."""
+    escaped = html.escape(title, quote=True)
+    page = _TITLE_TAG.sub(lambda m: m.group(1) + escaped + m.group(2), page, count=1)
+    return _TITLE_META.sub(
+        lambda m: _CONTENT_ATTR.sub(lambda c: c.group(1) + '"' + escaped + '"', m.group(0), count=1), page)
+
+
+class DashboardStaticFiles(StaticFiles):
+    """Serves index.html and 404.html with the current DASHBOARD_TITLE, read
+    from disk on every request and never cached, so a new title shows up on
+    the next reload. The files on disk stay untouched."""
+
+    def title_page(self, full_path, response: Response) -> Response:
+        title = dashboard_title()
+        if title is not None:
+            with open(full_path, encoding="utf-8") as file:
+                response = HTMLResponse(put_title(file.read(), title), status_code=response.status_code)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        if Path(full_path).name in TITLE_PAGES:
+            return self.title_page(full_path, response)
+        return response
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        # starlette sends 404.html as a plain FileResponse, past file_response()
+        if response.status_code == 404 and isinstance(response, FileResponse):
+            return self.title_page(response.path, response)
         return response
 
 
@@ -52,7 +107,7 @@ def run_build():
 
     app.mount(
         DASHBOARD_PATH,
-        StaticFiles(directory=build_dir, html=True),
+        DashboardStaticFiles(directory=build_dir, html=True),
         name="dashboard"
     )
     app.mount(
