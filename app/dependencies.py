@@ -4,15 +4,8 @@ from typing import Optional, Union
 from app.models.admin import AdminInDB, AdminValidationResult, Admin
 from app.models.user import UserResponse, UserStatus
 from app.db import Session, crud, get_db
-from config import (
-    DELETED_SUB_ENABLED,
-    DELETED_SUB_LINK,
-    DELETED_SUB_TITLES,
-    REVOKED_SUB_ENABLED,
-    REVOKED_SUB_LINK,
-    REVOKED_SUB_TITLES,
-    SUDOERS,
-)
+from app.settings import settings
+from config import SUDOERS
 from fastapi import Depends, HTTPException
 from datetime import datetime, timezone, timedelta
 from app.utils.jwt import get_subscription_payload
@@ -152,12 +145,12 @@ def get_resolved_sub(
     sub, dbuser = _resolve_sub_token(token, db)
 
     if not dbuser or dbuser.created_at > sub['created_at']:
-        if DELETED_SUB_ENABLED and DELETED_SUB_LINK and DELETED_SUB_TITLES:
+        if settings.DELETED_SUB_ENABLED and settings.DELETED_SUB_LINK and settings.DELETED_SUB_TITLES:
             return ResolvedSub(state=SubState.DELETED, username=sub['username'])
         raise HTTPException(status_code=404, detail="Not Found")
 
     if dbuser.sub_revoked_at and dbuser.sub_revoked_at > sub['created_at']:
-        if REVOKED_SUB_ENABLED and REVOKED_SUB_LINK and REVOKED_SUB_TITLES:
+        if settings.REVOKED_SUB_ENABLED and settings.REVOKED_SUB_LINK and settings.REVOKED_SUB_TITLES:
             return ResolvedSub(state=SubState.REVOKED, username=sub['username'], user_id=dbuser.id)
         raise HTTPException(status_code=404, detail="Not Found")
 

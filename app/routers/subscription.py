@@ -11,20 +11,10 @@ from app.dependencies import ResolvedSub, SubState, get_resolved_sub, get_valida
 from app.models.hwid import SubscriptionLogStatus, SubscriptionRequest
 from app.models.user import SubscriptionUserResponse, UserResponse
 from app.subscription.share import encode_title, generate_stub_subscription, generate_subscription
+from app.settings import settings
 from app.templates import is_custom_template, render_template
 from app.utils.client_ip import get_client_ip, get_request_host
 from config import (
-    DELETED_SUB_ANNOUNCE,
-    DELETED_SUB_LINK,
-    DELETED_SUB_SUPPORT_URL,
-    DELETED_SUB_TITLES,
-    DELETED_SUB_UPDATE_INTERVAL,
-    EXPIRED_SUB_ANNOUNCE,
-    EXPIRED_SUB_ENABLED,
-    EXPIRED_SUB_LINK,
-    EXPIRED_SUB_SUPPORT_URL,
-    EXPIRED_SUB_TITLES,
-    EXPIRED_SUB_UPDATE_INTERVAL,
     EXTRA_SUB_ENABLED,
     EXTRA_SUB_LINKS,
     EXTRA_SUB_REQUIRED_INBOUND,
@@ -35,25 +25,7 @@ from config import (
     HWID_LIMIT_SUB_UPDATE_INTERVAL,
     HWID_MISSING_SUB_TITLES,
     HWID_STRICT_MODE,
-    REVOKED_SUB_ANNOUNCE,
-    REVOKED_SUB_LINK,
-    REVOKED_SUB_SUPPORT_URL,
-    REVOKED_SUB_TITLES,
-    REVOKED_SUB_UPDATE_INTERVAL,
-    SUB_ANNOUNCE,
-    SUB_PROFILE_TITLE,
-    SUB_PROFILE_TITLE_EMOJI,
-    SUB_SUPPORT_URL,
-    SUB_UPDATE_INTERVAL,
     SUBSCRIPTION_PAGE_TEMPLATE,
-    USE_CUSTOM_JSON_DEFAULT,
-    USE_CUSTOM_JSON_FOR_DODO,
-    USE_CUSTOM_JSON_FOR_HAPP,
-    USE_CUSTOM_JSON_FOR_INCY,
-    USE_CUSTOM_JSON_FOR_STREISAND,
-    USE_CUSTOM_JSON_FOR_V2RAYN,
-    USE_CUSTOM_JSON_FOR_V2RAYNG,
-    XHTTP_MODE_IOS,
     XRAY_SUBSCRIPTION_PATH,
 )
 
@@ -77,9 +49,18 @@ EXTRA_SUB_REQUIRED_INBOUND_TAGS = {
     tag.strip() for tag in EXTRA_SUB_REQUIRED_INBOUND.split(",") if tag.strip()
 }
 
-# the HWID stub needs some link to carry its titles; a dead placeholder when no other stub link is set
-HWID_STUB_LINK = (HWID_LIMIT_SUB_LINK or REVOKED_SUB_LINK or EXPIRED_SUB_LINK or DELETED_SUB_LINK
-                  or "vless://00000000-0000-0000-0000-000000000000@127.0.0.1:1?type=tcp&security=none")
+
+def get_hwid_stub_link() -> str:
+    """The HWID stub needs some link to carry its titles; a dead placeholder
+    when no other stub link is set. Read per request: the stub links can
+    change in the dashboard."""
+    return (HWID_LIMIT_SUB_LINK or settings.REVOKED_SUB_LINK or settings.EXPIRED_SUB_LINK
+            or settings.DELETED_SUB_LINK
+            or "vless://00000000-0000-0000-0000-000000000000@127.0.0.1:1?type=tcp&security=none")
+
+
+def profile_title(username: str) -> str:
+    return encode_title(f"{settings.SUB_PROFILE_TITLE} {settings.SUB_PROFILE_TITLE_EMOJI} {username}")
 
 
 def get_subscription_user_info(user: UserResponse) -> dict:
@@ -136,12 +117,13 @@ def resolve_client_format(user_agent: str) -> tuple:
         return "outline", False
 
     if match := re.match(r'^v2rayN/(\d+\.\d+)', user_agent):
-        if (USE_CUSTOM_JSON_DEFAULT or USE_CUSTOM_JSON_FOR_V2RAYN) and LooseVersion(match.group(1)) >= LooseVersion("6.40"):
+        if ((settings.USE_CUSTOM_JSON_DEFAULT or settings.USE_CUSTOM_JSON_FOR_V2RAYN)
+                and LooseVersion(match.group(1)) >= LooseVersion("6.40")):
             return "v2ray-json", False
         return "v2ray", False
 
     if match := re.match(r'^v2rayNG/(\d+\.\d+\.\d+)', user_agent):
-        if USE_CUSTOM_JSON_DEFAULT or USE_CUSTOM_JSON_FOR_V2RAYNG:
+        if settings.USE_CUSTOM_JSON_DEFAULT or settings.USE_CUSTOM_JSON_FOR_V2RAYNG:
             if LooseVersion(match.group(1)) >= LooseVersion("1.8.29"):
                 return "v2ray-json", False
             if LooseVersion(match.group(1)) >= LooseVersion("1.8.18"):
@@ -149,17 +131,19 @@ def resolve_client_format(user_agent: str) -> tuple:
         return "v2ray", False
 
     if re.match(r'^[Ss]treisand', user_agent):
-        return ("v2ray-json" if USE_CUSTOM_JSON_DEFAULT or USE_CUSTOM_JSON_FOR_STREISAND else "v2ray"), False
+        use_json = settings.USE_CUSTOM_JSON_DEFAULT or settings.USE_CUSTOM_JSON_FOR_STREISAND
+        return ("v2ray-json" if use_json else "v2ray"), False
 
     if match := re.match(r'^Happ/(\d+\.\d+\.\d+)', user_agent):
-        if (USE_CUSTOM_JSON_DEFAULT or USE_CUSTOM_JSON_FOR_HAPP) and LooseVersion(match.group(1)) >= LooseVersion("1.63.1"):
+        if ((settings.USE_CUSTOM_JSON_DEFAULT or settings.USE_CUSTOM_JSON_FOR_HAPP)
+                and LooseVersion(match.group(1)) >= LooseVersion("1.63.1")):
             return "v2ray-json", False
         return "v2ray", False
 
-    if (USE_CUSTOM_JSON_DEFAULT or USE_CUSTOM_JSON_FOR_INCY) and re.match(r'^INCY/', user_agent):
+    if (settings.USE_CUSTOM_JSON_DEFAULT or settings.USE_CUSTOM_JSON_FOR_INCY) and re.match(r'^INCY/', user_agent):
         return "v2ray-json", False
 
-    if (USE_CUSTOM_JSON_DEFAULT or USE_CUSTOM_JSON_FOR_DODO) and re.match(r'^DoDoApp/', user_agent):
+    if (settings.USE_CUSTOM_JSON_DEFAULT or settings.USE_CUSTOM_JSON_FOR_DODO) and re.match(r'^DoDoApp/', user_agent):
         return "v2ray-json", False
 
     return "v2ray", False
@@ -167,9 +151,9 @@ def resolve_client_format(user_agent: str) -> tuple:
 
 def resolve_xhttp_mode(user_agent: str) -> str:
     """XHTTP mode override for this client, or "" to keep the inbound's."""
-    if XHTTP_MODE_IOS and (re.search(r'/(ios|ipados)\b', user_agent, re.IGNORECASE)
-                           or re.match(r'^[Ss]treisand', user_agent)):
-        return XHTTP_MODE_IOS
+    if settings.XHTTP_MODE_IOS and (re.search(r'/(ios|ipados)\b', user_agent, re.IGNORECASE)
+                                    or re.match(r'^[Ss]treisand', user_agent)):
+        return settings.XHTTP_MODE_IOS
     return ""
 
 
@@ -209,19 +193,20 @@ def build_stub_content(stub_links: list, config_format: str, reverse: bool, user
 def build_expired_subscription_response(
     user: "UserResponse", request: Request, config_format: str = "v2ray", reverse: bool = False,
 ) -> Response:
-    stub_links = make_stub_links(EXPIRED_SUB_LINK, EXPIRED_SUB_TITLES)
+    stub_links = make_stub_links(settings.EXPIRED_SUB_LINK, settings.EXPIRED_SUB_TITLES)
     content, media_type = build_stub_content(stub_links, config_format, reverse, user=user)
 
-    support_url = EXPIRED_SUB_SUPPORT_URL or SUB_SUPPORT_URL
-    announce_text = EXPIRED_SUB_ANNOUNCE.replace("\\n", "\n") if EXPIRED_SUB_ANNOUNCE else None
+    support_url = settings.EXPIRED_SUB_SUPPORT_URL or settings.SUB_SUPPORT_URL
+    announce = settings.EXPIRED_SUB_ANNOUNCE
+    announce_text = announce.replace("\\n", "\n") if announce else None
 
     headers = {
         **NO_CACHE_HEADERS,
         "content-disposition": f'attachment; filename="{user.username}"',
         "profile-web-page-url": str(request.url),
         "support-url": support_url,
-        "profile-title": encode_title(f"{SUB_PROFILE_TITLE} {SUB_PROFILE_TITLE_EMOJI} {user.username}"),
-        "profile-update-interval": EXPIRED_SUB_UPDATE_INTERVAL,
+        "profile-title": profile_title(user.username),
+        "profile-update-interval": settings.EXPIRED_SUB_UPDATE_INTERVAL,
         "subscription-userinfo": "; ".join(
             f"{k}={v}" for k, v in get_subscription_user_info(user).items()
         ),
@@ -250,7 +235,7 @@ def build_stub_subscription_response(
     """
     content, media_type = build_stub_content(make_stub_links(link, titles), config_format, reverse)
 
-    resolved_support_url = support_url or SUB_SUPPORT_URL
+    resolved_support_url = support_url or settings.SUB_SUPPORT_URL
     announce_text = announce.replace("\\n", "\n") if announce else None
 
     headers = {
@@ -258,7 +243,7 @@ def build_stub_subscription_response(
         "content-disposition": f'attachment; filename="{username}"',
         "profile-web-page-url": str(request.url),
         "support-url": resolved_support_url,
-        "profile-title": encode_title(f"{SUB_PROFILE_TITLE} {SUB_PROFILE_TITLE_EMOJI} {username}"),
+        "profile-title": profile_title(username),
         "profile-update-interval": update_interval,
         "subscription-userinfo": "; ".join(
             f"{k}={v}" for k, v in {"upload": 0, "download": 0, "total": 0, "expire": 0}.items()
@@ -269,23 +254,25 @@ def build_stub_subscription_response(
 
 
 def build_response_headers(user: "UserResponse", request: Request) -> dict:
+    announce = settings.SUB_ANNOUNCE
     return {
         **NO_CACHE_HEADERS,
         "content-disposition": f'attachment; filename="{user.username}"',
         "profile-web-page-url": str(request.url),
-        "support-url": SUB_SUPPORT_URL,
-        "profile-title": encode_title(f"{SUB_PROFILE_TITLE} {SUB_PROFILE_TITLE_EMOJI} {user.username}"),
-        "profile-update-interval": SUB_UPDATE_INTERVAL,
+        "support-url": settings.SUB_SUPPORT_URL,
+        "profile-title": profile_title(user.username),
+        "profile-update-interval": settings.SUB_UPDATE_INTERVAL,
         "subscription-userinfo": "; ".join(
             f"{key}={val}"
             for key, val in get_subscription_user_info(user).items()
         ),
-        **({"announce": encode_title(SUB_ANNOUNCE.replace("\\n", "\n"))} if SUB_ANNOUNCE else {}),
+        **({"announce": encode_title(announce.replace("\\n", "\n"))} if announce else {}),
     }
 
 
 def shows_expired_stub(user: "UserResponse") -> bool:
-    return EXPIRED_SUB_ENABLED and bool(EXPIRED_SUB_LINK) and user.status in ("expired", "limited")
+    return (settings.EXPIRED_SUB_ENABLED and bool(settings.EXPIRED_SUB_LINK)
+            and user.status in ("expired", "limited"))
 
 
 def _header(request: Request, name: str, max_len: int):
@@ -342,7 +329,7 @@ def serve_live_subscription(db: Session, dbuser, request: Request, config_format
         crud.record_subscription_request(db, dbuser.id, status, req)
         return build_stub_subscription_response(
             user.username, request,
-            link=HWID_STUB_LINK,
+            link=get_hwid_stub_link(),
             titles=HWID_MISSING_SUB_TITLES if status is SubscriptionLogStatus.hwid_missing else HWID_LIMIT_SUB_TITLES,
             support_url=HWID_LIMIT_SUB_SUPPORT_URL, update_interval=HWID_LIMIT_SUB_UPDATE_INTERVAL,
             announce=HWID_LIMIT_SUB_ANNOUNCE, config_format=config_format, reverse=reverse,
@@ -388,9 +375,9 @@ def user_subscription(
             raise HTTPException(status_code=404, detail="Not Found")
         return build_stub_subscription_response(
             sub_result.username, request,
-            link=DELETED_SUB_LINK, titles=DELETED_SUB_TITLES,
-            support_url=DELETED_SUB_SUPPORT_URL, update_interval=DELETED_SUB_UPDATE_INTERVAL,
-            announce=DELETED_SUB_ANNOUNCE, config_format=config_format, reverse=reverse,
+            link=settings.DELETED_SUB_LINK, titles=settings.DELETED_SUB_TITLES,
+            support_url=settings.DELETED_SUB_SUPPORT_URL, update_interval=settings.DELETED_SUB_UPDATE_INTERVAL,
+            announce=settings.DELETED_SUB_ANNOUNCE, config_format=config_format, reverse=reverse,
         )
 
     if sub_result.state is SubState.REVOKED:
@@ -402,9 +389,9 @@ def user_subscription(
                                          build_sub_request(request, user_agent))
         return build_stub_subscription_response(
             sub_result.username, request,
-            link=REVOKED_SUB_LINK, titles=REVOKED_SUB_TITLES,
-            support_url=REVOKED_SUB_SUPPORT_URL, update_interval=REVOKED_SUB_UPDATE_INTERVAL,
-            announce=REVOKED_SUB_ANNOUNCE, config_format=config_format, reverse=reverse,
+            link=settings.REVOKED_SUB_LINK, titles=settings.REVOKED_SUB_TITLES,
+            support_url=settings.REVOKED_SUB_SUPPORT_URL, update_interval=settings.REVOKED_SUB_UPDATE_INTERVAL,
+            announce=settings.REVOKED_SUB_ANNOUNCE, config_format=config_format, reverse=reverse,
         )
 
     dbuser = sub_result.dbuser
