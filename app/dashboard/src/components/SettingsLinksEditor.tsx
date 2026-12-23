@@ -193,12 +193,6 @@ export const SettingsLinksEditor: FC<Props> = ({
           {t("settings.links.add")}
         </Button>
       )}
-      {value.some((item) => info[item.link] && !info[item.link].valid) && (
-        <HStack fontSize="xs" color="yellow.600" _dark={{ color: "yellow.300" }} alignItems="flex-start">
-          <WarnIcon flexShrink={0} mt={0.5} />
-          <Text>{t("settings.links.invalidEnvNote")}</Text>
-        </HStack>
-      )}
     </VStack>
   );
 };
